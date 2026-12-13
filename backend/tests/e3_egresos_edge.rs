@@ -187,3 +187,43 @@ async fn trailing_slashes_reach_the_same_routes(pool: PgPool) {
         assert_eq!(reply.status.as_u16(), 200, "{path}: {}", reply.text());
     }
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn an_active_egreso_with_deleted_at_set_is_hidden_from_list_and_total(pool: PgPool) {
+    let w = world(pool).await;
+    seed_dataset(&w.h.pool, w.admin.id).await;
+    for (id, amount) in [("z1", "1000.00"), ("z2", "2000.00")] {
+        egreso(
+            &w.h.pool,
+            &EgresoSeed {
+                id,
+                title: "Zombi",
+                description: Some("zombi"),
+                amount,
+                method: "QR",
+                category: "cs",
+                date: "2026-03-10",
+                created_at: "2026-03-15T10:00:00.000Z",
+                is_active: true,
+                deleted_at: Some("2026-03-20T00:00:00"),
+                user_id: Some(w.admin.id),
+            },
+        )
+        .await;
+    }
+    let list = w.get("/api/egresos").await;
+    assert_eq!(item_ids(&list), vec!["d", "b", "a", "c", "e"]);
+    assert_eq!(list.json()["data"]["pagination"]["total"], json!(5));
+    let searched = w.get("/api/egresos?search=zombi").await;
+    assert!(item_ids(&searched).is_empty());
+    let total = w.get("/api/egresos/total").await;
+    assert_eq!(
+        total.json(),
+        json!({"ok": true, "data": {"total": 3910.74, "count": 5}})
+    );
+    let filtered = w.get("/api/egresos/total?category_id=cs").await;
+    assert_eq!(
+        filtered.json(),
+        json!({"ok": true, "data": {"total": 1610.49, "count": 3}})
+    );
+}
