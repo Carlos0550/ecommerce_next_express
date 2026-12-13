@@ -381,3 +381,93 @@ async fn admin_and_shop_login_do_not_validate_the_email_format(pool: PgPool) {
         assert_invalid_credentials(&reply);
     }
 }
+
+#[rstest]
+#[case("/api/admin/login")]
+#[case("/api/shop/login")]
+#[case("/api/login")]
+#[tokio::test]
+async fn empty_or_non_string_password_is_401_without_touching_the_db(#[case] path: &str) {
+    let passwords = [
+        json!(""),
+        json!(null),
+        json!(0),
+        json!(123456),
+        json!(true),
+        json!({"a": 1}),
+        json!(["Admin123"]),
+    ];
+    for password in passwords {
+        let body = json!({"email": "admin@tienda.com", "password": password});
+        let reply = call(&app_with_dead_db(), json_rq("POST", path, &body)).await;
+        assert_invalid_credentials(&reply);
+    }
+    let reply = call(
+        &app_with_dead_db(),
+        json_rq("POST", path, &json!({"email": "admin@tienda.com"})),
+    )
+    .await;
+    assert_invalid_credentials(&reply);
+}
+
+#[rstest]
+#[case("/api/admin/login")]
+#[case("/api/shop/login")]
+#[tokio::test]
+async fn empty_or_non_string_email_is_401_without_touching_the_db(#[case] path: &str) {
+    let emails = [
+        json!(""),
+        json!(null),
+        json!(0),
+        json!(123),
+        json!(true),
+        json!({"contains": "a"}),
+        json!(["a@a.com"]),
+    ];
+    for email in emails {
+        let body = json!({"email": email, "password": "Admin123"});
+        let reply = call(&app_with_dead_db(), json_rq("POST", path, &body)).await;
+        assert_invalid_credentials(&reply);
+    }
+    for body in [
+        json!({"password": "Admin123"}),
+        json!({"email": "", "password": ""}),
+        json!({}),
+    ] {
+        let reply = call(&app_with_dead_db(), json_rq("POST", path, &body)).await;
+        assert_invalid_credentials(&reply);
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn admin_with_empty_password_or_empty_email_cannot_log_in_with_empties(pool: PgPool) {
+    let h = Harness::new(pool);
+    seed(&h.pool, "vacia@tienda.com", "ADMIN", "", true).await;
+    seed(&h.pool, "", "ADMIN", ADMIN_PW, true).await;
+    for (path, email, password) in [
+        ("/api/admin/login", "vacia@tienda.com", ""),
+        ("/api/admin/login", "", ADMIN_PW),
+        ("/api/login", "vacia@tienda.com", ""),
+    ] {
+        let reply = h
+            .post(path, &json!({"email": email, "password": password}))
+            .await;
+        assert_invalid_credentials(&reply);
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn customer_with_empty_password_or_empty_email_cannot_log_in_with_empties(pool: PgPool) {
+    let h = Harness::new(pool);
+    seed(&h.pool, "vacia-cliente@tienda.com", "CUSTOMER", "", true).await;
+    seed(&h.pool, "", "CUSTOMER", CUSTOMER_PW, true).await;
+    for (email, password) in [("vacia-cliente@tienda.com", ""), ("", CUSTOMER_PW)] {
+        let reply = h
+            .post(
+                "/api/shop/login",
+                &json!({"email": email, "password": password}),
+            )
+            .await;
+        assert_invalid_credentials(&reply);
+    }
+}
