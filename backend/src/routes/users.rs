@@ -41,7 +41,7 @@ struct ListedUser {
     is_active: bool,
 }
 
-fn query_params(raw: Option<String>) -> Vec<(String, String)> {
+pub(crate) fn query_params(raw: Option<String>) -> Vec<(String, String)> {
     let Some(raw) = raw else {
         return Vec::new();
     };
@@ -86,7 +86,7 @@ fn hex(byte: u8) -> Option<u8> {
     }
 }
 
-fn param(params: &[(String, String)], key: &str) -> Option<String> {
+pub(crate) fn param(params: &[(String, String)], key: &str) -> Option<String> {
     let values: Vec<&str> = params
         .iter()
         .filter(|(k, _)| k == key)

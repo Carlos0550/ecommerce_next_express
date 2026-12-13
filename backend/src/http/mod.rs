@@ -7,5 +7,5 @@ pub mod rate_limit;
 pub mod request_id;
 pub mod security_headers;
 
-pub use json::Json;
+pub use json::{Json, OptionalJson};
 pub use request_id::RequestId;

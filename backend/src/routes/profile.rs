@@ -63,7 +63,7 @@ const PROFILE_FIELDS: [(&str, usize, Option<usize>); 6] = [
     ("shipping_province", 1, None),
 ];
 
-fn type_name(value: &Value) -> &'static str {
+pub(crate) fn type_name(value: &Value) -> &'static str {
     match value {
         Value::Null => "null",
         Value::Bool(_) => "boolean",
@@ -74,7 +74,7 @@ fn type_name(value: &Value) -> &'static str {
     }
 }
 
-fn issue(path: &str, message: String, code: &str) -> Value {
+pub(crate) fn issue(path: &str, message: String, code: &str) -> Value {
     json!({ "path": path, "message": message, "code": code })
 }
 
