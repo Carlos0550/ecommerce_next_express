@@ -31,5 +31,12 @@ pub trait Storage: Send + Sync {
 
     fn key_from_url(&self, url: &str) -> Option<String>;
 
+    async fn put_receipt(
+        &self,
+        key: &str,
+        bytes: Vec<u8>,
+        content_type: &str,
+    ) -> Result<(), StorageError>;
+
     async fn signed_url(&self, key: &str, expires_in: Duration) -> Result<String, StorageError>;
 }

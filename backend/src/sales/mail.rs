@@ -30,7 +30,7 @@ pub struct SaleMail {
     pub user_id: Option<i32>,
 }
 
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for ch in text.chars() {
         match ch {

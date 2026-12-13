@@ -244,3 +244,113 @@ async fn delete_failure_is_a_status_error() {
         "{error:?}"
     );
 }
+
+#[tokio::test]
+async fn first_receipt_creates_a_private_receipts_bucket_then_uploads() {
+    let server = fake_http(&[(404, ""), (200, ""), (200, "")]).await;
+    let storage = MinioStorage::new(&minio_config(server.port)).unwrap();
+    storage
+        .put_receipt("receipt-o1-1700000000000", b"img".to_vec(), "image/png")
+        .await
+        .unwrap();
+    let seen = server.seen();
+    let calls: Vec<(String, String)> = seen
+        .iter()
+        .map(|s| (s.method.clone(), s.path().trim_end_matches('/').to_string()))
+        .collect();
+    assert_eq!(
+        calls,
+        vec![
+            ("HEAD".to_string(), "/comprobantes".to_string()),
+            ("PUT".to_string(), "/comprobantes".to_string()),
+            (
+                "PUT".to_string(),
+                "/comprobantes/receipt-o1-1700000000000".to_string()
+            ),
+        ]
+    );
+    assert!(seen.iter().all(|s| !s.target.contains("policy")));
+    assert_eq!(seen[2].body, b"img");
+    assert_eq!(
+        seen[2].headers.get("content-type").map(String::as_str),
+        Some("image/png")
+    );
+    assert!(seen[2].target.contains("X-Amz-Signature="));
+}
+
+#[tokio::test]
+async fn receipts_bucket_is_checked_once_and_apart_from_images() {
+    let server = fake_http(&[(200, "")]).await;
+    let storage = MinioStorage::new(&minio_config(server.port)).unwrap();
+    storage
+        .put_receipt("r1", b"1".to_vec(), "image/jpeg")
+        .await
+        .unwrap();
+    storage.put_receipt("r2", b"2".to_vec(), "").await.unwrap();
+    storage
+        .put("a.png", b"3".to_vec(), "image/png")
+        .await
+        .unwrap();
+    let seen = server.seen();
+    let calls: Vec<(String, String)> = seen
+        .iter()
+        .map(|s| (s.method.clone(), s.path().trim_end_matches('/').to_string()))
+        .collect();
+    assert_eq!(
+        calls,
+        vec![
+            ("HEAD".to_string(), "/comprobantes".to_string()),
+            ("PUT".to_string(), "/comprobantes/r1".to_string()),
+            ("PUT".to_string(), "/comprobantes/r2".to_string()),
+            ("HEAD".to_string(), "/images".to_string()),
+            ("PUT".to_string(), "/images/a.png".to_string()),
+        ]
+    );
+    assert_eq!(
+        seen[2].headers.get("content-type").map(String::as_str),
+        Some("application/octet-stream")
+    );
+}
+
+#[tokio::test]
+async fn a_rejected_receipt_is_a_status_error() {
+    let server = fake_http(&[(200, ""), (403, "denegado")]).await;
+    let storage = MinioStorage::new(&minio_config(server.port)).unwrap();
+    let error = storage
+        .put_receipt("r1", b"1".to_vec(), "image/png")
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(error, StorageError::Status { status: 403, ref body } if body == "denegado"),
+        "{error:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_unreachable_storage_fails_the_receipt_upload() {
+    let server = fake_http(&[(0, "")]).await;
+    let storage = MinioStorage::new(&minio_config(server.port)).unwrap();
+    let error = storage
+        .put_receipt("r1", b"1".to_vec(), "image/png")
+        .await
+        .unwrap_err();
+    assert!(matches!(error, StorageError::Request(_)), "{error:?}");
+}
+
+#[rstest]
+#[case(3600)]
+#[case(60)]
+#[tokio::test]
+async fn signed_receipt_urls_point_to_the_receipts_bucket(#[case] seconds: u64) {
+    let storage = MinioStorage::new(&public_config("files.test", 9000, false, "images")).unwrap();
+    let url = storage
+        .signed_url("receipt-o1-17", std::time::Duration::from_secs(seconds))
+        .await
+        .unwrap();
+    assert!(
+        url.starts_with("http://files.test:9000/comprobantes/receipt-o1-17?"),
+        "{url}"
+    );
+    assert!(url.contains(&format!("X-Amz-Expires={seconds}")), "{url}");
+    assert!(url.contains("X-Amz-Signature="), "{url}");
+}

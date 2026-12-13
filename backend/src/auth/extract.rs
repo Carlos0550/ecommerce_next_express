@@ -133,3 +133,26 @@ impl FromRequestParts<AppState> for CustomerUser {
         }
     }
 }
+
+pub struct MaybeUser(pub Option<AuthUser>);
+
+impl MaybeUser {
+    pub fn is_admin(&self) -> bool {
+        self.0
+            .as_ref()
+            .is_some_and(|user| user.claims.role == "ADMIN")
+    }
+}
+
+impl FromRequestParts<AppState> for MaybeUser {
+    type Rejection = std::convert::Infallible;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<MaybeUser, std::convert::Infallible> {
+        Ok(MaybeUser(
+            AuthUser::from_request_parts(parts, state).await.ok(),
+        ))
+    }
+}

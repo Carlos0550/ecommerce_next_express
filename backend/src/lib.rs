@@ -8,6 +8,7 @@ pub mod egresos;
 pub mod error;
 pub mod http;
 pub mod mail;
+pub mod orders;
 pub mod routes;
 pub mod sales;
 pub mod state;

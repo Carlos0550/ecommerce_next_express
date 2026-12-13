@@ -20,6 +20,7 @@ pub struct MinioStorage {
     public_base: String,
     bucket_name: String,
     ready: OnceCell<()>,
+    receipts_ready: OnceCell<()>,
 }
 
 impl MinioStorage {
@@ -31,23 +32,18 @@ impl MinioStorage {
         } else {
             "http"
         };
-        let endpoint = format!("{scheme}://{}:{}", config.minio_endpoint, config.minio_port)
+        let endpoint: reqwest::Url = format!("{scheme}://{}:{}", config.minio_endpoint, config.minio_port)
             .parse()
             .map_err(|e| StorageError::Config(format!("MINIO_ENDPOINT: {e}")))?;
         let bucket = Bucket::new(
-            endpoint,
+            endpoint.clone(),
             UrlStyle::Path,
             config.minio_bucket.clone(),
             REGION,
         )
         .map_err(|e| StorageError::Config(e.to_string()))?;
-        let receipts = Bucket::new(
-            bucket.base_url().clone(),
-            UrlStyle::Path,
-            RECEIPTS_BUCKET,
-            REGION,
-        )
-        .map_err(|e| StorageError::Config(e.to_string()))?;
+        let receipts = Bucket::new(endpoint, UrlStyle::Path, RECEIPTS_BUCKET, REGION)
+            .map_err(|e| StorageError::Config(e.to_string()))?;
         let credentials = Credentials::new(
             config.minio_access_key.clone(),
             config.minio_secret_key.clone(),
@@ -65,11 +61,12 @@ impl MinioStorage {
             public_base: public_base(config),
             bucket_name: config.minio_bucket.clone(),
             ready: OnceCell::new(),
+            receipts_ready: OnceCell::new(),
         })
     }
 
-    async fn ensure_bucket(&self) -> Result<(), StorageError> {
-        let head_url = HeadBucket::new(&self.bucket, Some(&self.credentials)).sign(SIGN_TTL);
+    async fn create_if_missing(&self, bucket: &Bucket) -> Result<bool, StorageError> {
+        let head_url = HeadBucket::new(bucket, Some(&self.credentials)).sign(SIGN_TTL);
         let head = self
             .client
             .head(head_url)
@@ -77,7 +74,7 @@ impl MinioStorage {
             .await
             .map_err(|e| StorageError::Request(e.to_string()))?;
         if head.status().is_success() {
-            return Ok(());
+            return Ok(false);
         }
         if head.status().as_u16() != 404 {
             return Err(StorageError::Status {
@@ -85,8 +82,7 @@ impl MinioStorage {
                 body: String::new(),
             });
         }
-
-        let create_url = CreateBucket::new(&self.bucket, &self.credentials).sign(SIGN_TTL);
+        let create_url = CreateBucket::new(bucket, &self.credentials).sign(SIGN_TTL);
         let created = self
             .client
             .put(create_url)
@@ -97,6 +93,44 @@ impl MinioStorage {
             let status = created.status().as_u16();
             let body = created.text().await.unwrap_or_default();
             return Err(StorageError::Status { status, body });
+        }
+        Ok(true)
+    }
+
+    async fn put_object(
+        &self,
+        bucket: &Bucket,
+        key: &str,
+        bytes: Vec<u8>,
+        content_type: &str,
+    ) -> Result<(), StorageError> {
+        let content_type = if content_type.is_empty() {
+            "application/octet-stream"
+        } else {
+            content_type
+        };
+        let mut action = PutObject::new(bucket, Some(&self.credentials), key);
+        action.headers_mut().insert("content-type", content_type);
+        let url = action.sign(SIGN_TTL);
+        let response = self
+            .client
+            .put(url)
+            .header("content-type", content_type)
+            .body(bytes)
+            .send()
+            .await
+            .map_err(|e| StorageError::Request(e.to_string()))?;
+        if !response.status().is_success() {
+            let status = response.status().as_u16();
+            let body = response.text().await.unwrap_or_default();
+            return Err(StorageError::Status { status, body });
+        }
+        Ok(())
+    }
+
+    async fn ensure_bucket(&self) -> Result<(), StorageError> {
+        if !self.create_if_missing(&self.bucket).await? {
+            return Ok(());
         }
 
         let policy = serde_json::json!({
@@ -164,12 +198,6 @@ impl Storage for MinioStorage {
         bytes: Vec<u8>,
         content_type: &str,
     ) -> Result<String, StorageError> {
-        let content_type = if content_type.is_empty() {
-            "application/octet-stream"
-        } else {
-            content_type
-        };
-
         if let Err(error) = self
             .ready
             .get_or_try_init(|| async { self.ensure_bucket().await })
@@ -177,23 +205,8 @@ impl Storage for MinioStorage {
         {
             tracing::warn!(error = %error, "no se pudo verificar el bucket de almacenamiento");
         }
-
-        let mut action = PutObject::new(&self.bucket, Some(&self.credentials), key);
-        action.headers_mut().insert("content-type", content_type);
-        let url = action.sign(SIGN_TTL);
-        let response = self
-            .client
-            .put(url)
-            .header("content-type", content_type)
-            .body(bytes)
-            .send()
-            .await
-            .map_err(|e| StorageError::Request(e.to_string()))?;
-        if !response.status().is_success() {
-            let status = response.status().as_u16();
-            let body = response.text().await.unwrap_or_default();
-            return Err(StorageError::Status { status, body });
-        }
+        self.put_object(&self.bucket, key, bytes, content_type)
+            .await?;
         Ok(self.public_url(key))
     }
 
@@ -232,6 +245,23 @@ impl Storage for MinioStorage {
         } else {
             Some(rest.to_string())
         }
+    }
+
+    async fn put_receipt(
+        &self,
+        key: &str,
+        bytes: Vec<u8>,
+        content_type: &str,
+    ) -> Result<(), StorageError> {
+        if let Err(error) = self
+            .receipts_ready
+            .get_or_try_init(|| async { self.create_if_missing(&self.receipts).await.map(|_| ()) })
+            .await
+        {
+            tracing::warn!(error = %error, "no se pudo verificar el bucket de comprobantes");
+        }
+        self.put_object(&self.receipts, key, bytes, content_type)
+            .await
     }
 
     async fn signed_url(&self, key: &str, expires_in: Duration) -> Result<String, StorageError> {

@@ -1,7 +1,7 @@
 pub mod analytics;
-mod dates;
-mod mail;
-mod money;
+pub(crate) mod dates;
+pub(crate) mod mail;
+pub(crate) mod money;
 mod query;
 pub mod schema;
 
@@ -20,7 +20,7 @@ use schema::{PAYMENT_METHODS, SOURCES};
 
 pub use query::ListParams;
 
-const TIMESTAMP: &str = r#"'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'"#;
+pub(crate) const TIMESTAMP: &str = r#"'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'"#;
 const RECEIPT_TTL: Duration = Duration::from_secs(3600);
 
 #[derive(Debug, Clone, Default)]
@@ -156,7 +156,7 @@ fn sale_time(
     )
 }
 
-async fn decrement_stock(
+pub(crate) async fn decrement_stock(
     tx: &mut Transaction<'_, Postgres>,
     counts: &[(String, i64)],
 ) -> Result<(), AppError> {
