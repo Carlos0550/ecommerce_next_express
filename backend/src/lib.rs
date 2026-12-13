@@ -9,6 +9,7 @@ pub mod error;
 pub mod http;
 pub mod mail;
 pub mod routes;
+pub mod sales;
 pub mod state;
 pub mod storage;
 pub mod telemetry;

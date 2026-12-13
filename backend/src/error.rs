@@ -196,6 +196,14 @@ impl AppError {
         )
     }
 
+    pub fn signed_url_failed() -> AppError {
+        AppError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "signed_url_failed",
+            "Error al generar la URL firmada",
+        )
+    }
+
     pub fn database_validation() -> AppError {
         AppError::bad_request(
             "database_validation_error",

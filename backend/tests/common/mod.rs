@@ -37,6 +37,7 @@ use tracing_subscriber::fmt::MakeWriter;
 pub mod e1;
 pub mod e2;
 pub mod e3;
+pub mod e4;
 
 pub struct MemStorage {
     objects: Mutex<HashMap<String, (Vec<u8>, String)>>,
@@ -99,6 +100,16 @@ impl Storage for MemStorage {
     fn key_from_url(&self, url: &str) -> Option<String> {
         url.strip_prefix("http://storage.test/images/")
             .map(str::to_string)
+    }
+
+    async fn signed_url(&self, key: &str, expires_in: Duration) -> Result<String, StorageError> {
+        if self.fail {
+            return Err(StorageError::Request("storage caído".to_string()));
+        }
+        Ok(format!(
+            "http://storage.test/signed/{key}?expires={}",
+            expires_in.as_secs()
+        ))
     }
 }
 

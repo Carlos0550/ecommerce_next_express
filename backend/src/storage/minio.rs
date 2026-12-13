@@ -10,10 +10,12 @@ use crate::config::Config;
 
 const SIGN_TTL: Duration = Duration::from_secs(60);
 const REGION: &str = "us-east-1";
+const RECEIPTS_BUCKET: &str = "comprobantes";
 
 pub struct MinioStorage {
     client: reqwest::Client,
     bucket: Bucket,
+    receipts: Bucket,
     credentials: Credentials,
     public_base: String,
     bucket_name: String,
@@ -39,6 +41,13 @@ impl MinioStorage {
             REGION,
         )
         .map_err(|e| StorageError::Config(e.to_string()))?;
+        let receipts = Bucket::new(
+            bucket.base_url().clone(),
+            UrlStyle::Path,
+            RECEIPTS_BUCKET,
+            REGION,
+        )
+        .map_err(|e| StorageError::Config(e.to_string()))?;
         let credentials = Credentials::new(
             config.minio_access_key.clone(),
             config.minio_secret_key.clone(),
@@ -51,6 +60,7 @@ impl MinioStorage {
         Ok(MinioStorage {
             client,
             bucket,
+            receipts,
             credentials,
             public_base: public_base(config),
             bucket_name: config.minio_bucket.clone(),
@@ -222,5 +232,13 @@ impl Storage for MinioStorage {
         } else {
             Some(rest.to_string())
         }
+    }
+
+    async fn signed_url(&self, key: &str, expires_in: Duration) -> Result<String, StorageError> {
+        let url = self
+            .receipts
+            .get_object(Some(&self.credentials), key)
+            .sign(expires_in);
+        Ok(url.to_string())
     }
 }

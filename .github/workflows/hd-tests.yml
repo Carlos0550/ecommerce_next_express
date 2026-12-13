@@ -49,6 +49,9 @@ jobs:
         with:
           tool: cargo-nextest,cargo-llvm-cov
       - if: steps.rust.outputs.hay == 'si'
+        run: |
+          psql "$DATABASE_URL" -c "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
+      - if: steps.rust.outputs.hay == 'si'
         run: cargo clippy --locked --all-targets -- -D warnings
       - if: steps.rust.outputs.hay == 'si'
         run: cargo llvm-cov nextest --locked --profile ci --lcov --output-path lcov.info

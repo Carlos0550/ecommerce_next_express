@@ -1,5 +1,7 @@
 mod minio;
 
+use std::time::Duration;
+
 use async_trait::async_trait;
 
 pub use minio::MinioStorage;
@@ -28,4 +30,6 @@ pub trait Storage: Send + Sync {
     fn public_url(&self, key: &str) -> String;
 
     fn key_from_url(&self, url: &str) -> Option<String>;
+
+    async fn signed_url(&self, key: &str, expires_in: Duration) -> Result<String, StorageError>;
 }
