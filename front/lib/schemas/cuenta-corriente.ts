@@ -38,7 +38,7 @@ export type DeudaBulkFormInput = z.input<typeof DeudaBulkFormSchema>;
 export type DeudaBulkFormValues = z.output<typeof DeudaBulkFormSchema>;
 
 export const DeudaEditSchema = z.object({
-  cantidad: z.coerce.number().int().positive("La cantidad debe ser mayor a 0"),
+  cantidad: z.coerce.number().positive("La cantidad debe ser mayor a 0").int(),
   titulo: z.string().min(1, "Requerido"),
   precio_unit: z.coerce.number().positive("El precio debe ser mayor a 0"),
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida"),
