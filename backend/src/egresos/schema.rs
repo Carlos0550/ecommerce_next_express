@@ -5,21 +5,21 @@ use crate::error::AppError;
 use crate::routes::profile::type_name;
 
 const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
-const DATE_PATTERN: &str = r"/^\d{4}-\d{2}-\d{2}$/";
+pub(crate) const DATE_PATTERN: &str = r"/^\d{4}-\d{2}-\d{2}$/";
 const PAYMENT_METHODS: [&str; 5] = ["TARJETA", "EFECTIVO", "QR", "NINGUNO", "TRANSFERENCIA"];
 
 #[derive(Default)]
-struct Flat {
+pub(crate) struct Flat {
     form: Vec<Value>,
     fields: Map<String, Value>,
 }
 
 impl Flat {
-    fn form(&mut self, message: impl Into<String>) {
+    pub(crate) fn form(&mut self, message: impl Into<String>) {
         self.form.push(Value::String(message.into()));
     }
 
-    fn field(&mut self, key: &str, message: impl Into<String>) {
+    pub(crate) fn field(&mut self, key: &str, message: impl Into<String>) {
         let entry = self
             .fields
             .entry(key.to_string())
@@ -29,7 +29,7 @@ impl Flat {
         }
     }
 
-    fn finish(self) -> Result<(), AppError> {
+    pub(crate) fn finish(self) -> Result<(), AppError> {
         if self.form.is_empty() && self.fields.is_empty() {
             Ok(())
         } else {
@@ -41,11 +41,11 @@ impl Flat {
     }
 }
 
-fn received(value: Option<&Value>) -> &'static str {
+pub(crate) fn received(value: Option<&Value>) -> &'static str {
     value.map_or("undefined", type_name)
 }
 
-fn expected_string(value: Option<&Value>) -> String {
+pub(crate) fn expected_string(value: Option<&Value>) -> String {
     format!(
         "Invalid input: expected string, received {}",
         received(value)
@@ -174,7 +174,7 @@ fn payment_field(map: &Map<String, Value>, required: bool, flat: &mut Flat) -> O
     }
 }
 
-fn is_date_shape(text: &str) -> bool {
+pub(crate) fn is_date_shape(text: &str) -> bool {
     let bytes = text.as_bytes();
     bytes.len() == 10
         && bytes.iter().enumerate().all(|(index, byte)| match index {
@@ -201,7 +201,10 @@ fn date_field(map: &Map<String, Value>, required: bool, flat: &mut Flat) -> Opti
     }
 }
 
-fn object_of<'a>(body: Option<&'a Value>, flat: &mut Flat) -> Option<&'a Map<String, Value>> {
+pub(crate) fn object_of<'a>(
+    body: Option<&'a Value>,
+    flat: &mut Flat,
+) -> Option<&'a Map<String, Value>> {
     match body.and_then(Value::as_object) {
         Some(map) => Some(map),
         None => {
@@ -313,7 +316,7 @@ pub struct ListQuery {
     pub end_date: Option<String>,
 }
 
-fn query_number(text: &str) -> Option<f64> {
+pub(crate) fn query_number(text: &str) -> Option<f64> {
     let trimmed =
         text.trim_matches(|c: char| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}');
     for (prefix, radix) in [
@@ -335,7 +338,12 @@ fn query_number(text: &str) -> Option<f64> {
     }
 }
 
-fn page_number(values: &[&str], key: &str, max: Option<f64>, flat: &mut Flat) -> Option<i64> {
+pub(crate) fn page_number(
+    values: &[&str],
+    key: &str,
+    max: Option<f64>,
+    flat: &mut Flat,
+) -> Option<i64> {
     match values {
         [] => None,
         [one] => {
@@ -379,7 +387,7 @@ fn page_number(values: &[&str], key: &str, max: Option<f64>, flat: &mut Flat) ->
     }
 }
 
-fn string_param(
+pub(crate) fn string_param(
     values: &[&str],
     key: &str,
     pattern: Option<&str>,
