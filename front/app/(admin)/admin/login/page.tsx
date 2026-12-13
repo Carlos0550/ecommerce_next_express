@@ -34,7 +34,7 @@ export default function AdminLoginPage() {
     formState: { errors },
     watch,
     setValue,
-  } = useForm<LoginInput>({
+  } = useForm<z.input<typeof LoginSchema>, unknown, LoginInput>({
     resolver: zodResolver(LoginSchema),
     defaultValues: { email: "", password: "", remember: true },
   });
