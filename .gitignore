@@ -12,6 +12,7 @@ dist
 dist-ssr
 *.local
 /backend/node_modules
+/backend/target
 /backend/uploads
 
 # Editor directories and files
@@ -30,9 +31,9 @@ shop/.env
 shop/node_modules
 backend/scripts/run-seed.js
 backend/docs/Guia-Endpoints-OpenAPI-Zod-Prisma.md
-backend/README.md
 .trae/documents/Arreglar autenticación Clerk y sincronización con backend.md
 shop/src/app/globals.css
 .trae/documents/Next.js SEO Overhaul Plan.md
 .trae/documents/SEO Optimization for Home Page.md
 .env
+*.profraw

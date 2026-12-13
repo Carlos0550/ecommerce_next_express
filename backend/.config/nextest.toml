@@ -1,0 +1,20 @@
+[test-groups]
+db-creators = { max-threads = 4 }
+
+[profile.default]
+slow-timeout = { period = "5s", terminate-after = 1 }
+
+[[profile.default.overrides]]
+filter = "binary(base_migraciones) | binary(base_main)"
+test-group = "db-creators"
+
+[profile.ci]
+fail-fast = false
+slow-timeout = { period = "5s", terminate-after = 2 }
+
+[[profile.ci.overrides]]
+filter = "binary(base_migraciones) | binary(base_main)"
+test-group = "db-creators"
+
+[profile.ci.junit]
+path = "junit.xml"

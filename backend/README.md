@@ -1,58 +1,54 @@
-# Backend - Envío de Email (Resend y Mailgun)
+# Backend (Rust)
 
-El backend puede enviar correos transaccionales usando Resend (preferido) o Mailgun.
+API de Cinnamon en Rust (Axum, SQLx, Tokio, reqwest) sobre PostgreSQL. Mismo contrato HTTP que el backend Node anterior.
 
-## Resend (recomendado)
-
-Variables de entorno en `backend/.env`:
+## Correr
 
 ```
-RESEND_API_KEY=re_XXXXXXXXXXXXXXXXXXXXXXXXXXXX
-RESEND_BASE_URL=https://api.resend.com
-RESEND_FROM=no-reply@tu-dominio-verificado.com
+cargo run
 ```
 
-Notas:
-- `RESEND_FROM` debe ser un remitente del dominio verificado en Resend (puedes usar formato `Nombre <no-reply@tu-dominio.com>` si deseas).
-- Asegúrate que tu dominio esté verificado en Resend para evitar rebotes.
+Variables de entorno (se leen de `backend/.env` si existe):
 
-Uso en código:
+| Variable | Notas |
+| --- | --- |
+| `DATABASE_URL` | Obligatoria, `postgres://` o `postgresql://` |
+| `JWT_SECRET` | Obligatoria |
+| `JWT_EXPIRES_IN` | Default `7d` |
+| `NODE_ENV` | `production` activa el modo producción |
+| `PORT` | Default `3001` |
+| `ALLOWED_ORIGINS` | Orígenes CORS separados por coma |
+| `TRUST_PROXY` | Cantidad de proxies confiables para `X-Forwarded-For`, default `0` |
+| `APP_TZ` | Default `America/Argentina/Buenos_Aires` |
+| `BCRYPT_SALT_ROUNDS` | Default `10` |
+| `UPLOADS_DIR` | Default `uploads` |
+| `LOG_LEVEL` | Default `info` en producción y `debug` en desarrollo |
+| `REDIS_URL`, `SALES_EMAIL_TO` | Opcionales |
+| `RESEND_API_KEY`, `RESEND_FROM`, `STORE_URL`, `ADMINISTRATIVE_PANEL_URL` | Obligatorias en producción |
+| `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_USE_SSL`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | Obligatorias en producción |
+| `MINIO_BUCKET` | Default `images` |
 
-- Servicio: `src/config/resend.ts`
-- Ejemplo de envío:
+Al arrancar se aplican las migraciones de `migrations/`. Si la base ya tiene la tabla `_prisma_migrations`, la `0001_baseline.sql` se marca como aplicada sin ejecutarse.
 
-```ts
-import { sendEmail } from '@/config/resend';
+`cinnamon-api healthcheck` se conecta a `127.0.0.1:PORT` y sale con 0 o 1 (lo usa el HEALTHCHECK de Docker).
 
-await sendEmail({
-  to: 'usuario@correo.com',
-  subject: 'Asunto',
-  text: 'Contenido en texto',
-  html: '<p>Contenido en HTML</p>',
-});
+En desarrollo, `/docs` y `/docs.json` sirven la documentación OpenAPI.
+
+## Tests
+
+Los tests corren contra PostgreSQL real:
+
+```
+docker compose --profile test up -d postgres-test
+cargo nextest run
+cargo llvm-cov nextest
 ```
 
-## Mailgun (alternativa)
+Perfil de CI: `cargo nextest run --profile ci` (genera `junit.xml`).
 
-Variables de entorno:
+## Calidad
 
 ```
-MAILGUN_API_KEY=key-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-MAILGUN_DOMAIN=mg.tu-dominio.com
-MAILGUN_BASE_URL=https://api.mailgun.net
+cargo fmt
+cargo clippy --all-targets -- -D warnings
 ```
-
-Si tu dominio está en región EU, usa `MAILGUN_BASE_URL=https://api.eu.mailgun.net`.
-
-Servicio: `src/config/mailgun.ts`
-
-## Flujo de registro
-
-El registro de usuario (`src/modules/User/services/auth_services.ts`) envía un email de bienvenida automáticamente tras crear la cuenta usando Resend.
-
-## Pruebas locales
-
-1. Configura `.env` con Resend o Mailgun.
-2. Inicia el servidor: `npm run dev` o `npm start`.
-3. Haz un `POST /api/register` con `{ email, password, name }`.
-4. Revisa logs y la bandeja del correo destino.

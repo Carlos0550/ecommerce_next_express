@@ -1,32 +1,25 @@
-FROM node:20-alpine
+FROM rust:1-slim-bookworm
 
-RUN apk add --no-cache postgresql-client tini
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends build-essential pkg-config ca-certificates tini && \
+    rm -rf /var/lib/apt/lists/* && \
+    cargo install cargo-watch --locked
 
 WORKDIR /app
 
-COPY package*.json ./
-COPY prisma ./prisma/
+COPY Cargo.toml Cargo.lock ./
+RUN mkdir src && \
+    echo "fn main() {}" > src/main.rs && \
+    touch src/lib.rs && \
+    cargo build && \
+    rm -rf src
 
-RUN npm ci --legacy-peer-deps --ignore-scripts && npx prisma generate
-
-COPY tsconfig.json ./
-COPY prisma.config.ts ./
-COPY scripts ./scripts
-
-RUN mkdir -p /app/uploads /app/uploads/storage /app/logs && \
-    addgroup -S app -g 1001 && \
-    adduser -S app -u 1001 -G app && \
-    chown -R app:app /app
+RUN mkdir -p /app/uploads /app/uploads/storage /app/logs
 
 ENV NODE_ENV=development
 ENV PORT=3000
 
 EXPOSE 3000
 
-COPY scripts/docker-entrypoint.dev.sh ./docker-entrypoint.dev.sh
-RUN chmod +x ./docker-entrypoint.dev.sh
-
-USER app
-
-ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["./docker-entrypoint.dev.sh"]
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["cargo", "watch", "-w", "src", "-w", "migrations", "-w", "templates", "-x", "run"]

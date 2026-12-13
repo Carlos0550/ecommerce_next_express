@@ -17,16 +17,35 @@ services:
     volumes:
       - backend_uploads:/app/uploads
       - backend_logs:/app/logs
+      - backend_target:/app/target
+      - backend_cargo:/usr/local/cargo/registry
       - ./backend/src:/app/src
-      - ./backend/prisma:/app/prisma
-      - ./backend/scripts:/app/scripts
-      - ./backend/package.json:/app/package.json
-      - ./backend/package-lock.json:/app/package-lock.json
-      - ./backend/tsconfig.json:/app/tsconfig.json
-      - ./backend/prisma.config.ts:/app/prisma.config.ts
+      - ./backend/migrations:/app/migrations
+      - ./backend/templates:/app/templates
+      - ./backend/Cargo.toml:/app/Cargo.toml
+      - ./backend/Cargo.lock:/app/Cargo.lock
     restart: unless-stopped
     networks:
       - cinnamon-network
+
+  postgres-test:
+    image: postgres:18-alpine
+    container_name: cinnamon-postgres-test
+    profiles:
+      - test
+    environment:
+      POSTGRES_USER: cinnamon
+      POSTGRES_PASSWORD: cinnamon
+      POSTGRES_DB: cinnamon
+    ports:
+      - "127.0.0.1:5440:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cinnamon -d cinnamon"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   frontend:
     build:
@@ -69,6 +88,8 @@ services:
 volumes:
   backend_uploads:
   backend_logs:
+  backend_target:
+  backend_cargo:
 
 networks:
   cinnamon-network:

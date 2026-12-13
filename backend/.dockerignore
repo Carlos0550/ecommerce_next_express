@@ -1,11 +1,8 @@
-node_modules
-dist
-.next
+target
 .git
 .gitignore
 .env
-.env.local
-.env.*.local
+.env.*
 logs
 uploads
 *.log
@@ -14,5 +11,5 @@ README.md
 .claude
 coverage
 .DS_Store
-prisma/migrations/dev.db*
-tsconfig.tsbuildinfo
+tests
+junit.xml

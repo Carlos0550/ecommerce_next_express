@@ -1,0 +1,31 @@
+mod minio;
+
+use async_trait::async_trait;
+
+pub use minio::MinioStorage;
+
+#[derive(Debug, thiserror::Error)]
+pub enum StorageError {
+    #[error("configuración de almacenamiento inválida: {0}")]
+    Config(String),
+    #[error("error de red con el almacenamiento: {0}")]
+    Request(String),
+    #[error("el almacenamiento respondió {status}: {body}")]
+    Status { status: u16, body: String },
+}
+
+#[async_trait]
+pub trait Storage: Send + Sync {
+    async fn put(
+        &self,
+        key: &str,
+        bytes: Vec<u8>,
+        content_type: &str,
+    ) -> Result<String, StorageError>;
+
+    async fn delete(&self, key: &str) -> Result<(), StorageError>;
+
+    fn public_url(&self, key: &str) -> String;
+
+    fn key_from_url(&self, url: &str) -> Option<String>;
+}
