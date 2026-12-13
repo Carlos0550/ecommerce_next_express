@@ -6,6 +6,7 @@ use std::time::Duration;
 use cinnamon_api::app::build_app;
 use cinnamon_api::config::Config;
 use cinnamon_api::mail::{LogMailer, Mailer, ResendMailer};
+use cinnamon_api::products::jobs;
 use cinnamon_api::state::AppState;
 use cinnamon_api::storage::{MinioStorage, Storage};
 use cinnamon_api::{db, telemetry, tls};
@@ -58,7 +59,9 @@ async fn run(config: Config) -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let port = config.port;
-    let app = build_app(AppState::new(pool, config, storage, mailer));
+    let state = AppState::new(pool, config, storage, mailer);
+    jobs::spawn(state.clone());
+    let app = build_app(state);
 
     let listener = TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port))).await?;
     tracing::info!("API escuchando en http://0.0.0.0:{port}");

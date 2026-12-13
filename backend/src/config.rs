@@ -16,6 +16,8 @@ pub struct Config {
     pub bcrypt_salt_rounds: u32,
     pub redis_url: Option<String>,
     pub uploads_dir: String,
+    pub temp_uploads_dir: String,
+    pub purge_state_file: String,
     pub log_level: Option<String>,
     pub resend_api_key: Option<String>,
     pub resend_from: Option<String>,
@@ -54,6 +56,20 @@ impl fmt::Display for ConfigError {
 }
 
 impl std::error::Error for ConfigError {}
+
+fn default_temp_uploads_dir() -> String {
+    std::env::temp_dir()
+        .join("cinnamon-uploads")
+        .to_string_lossy()
+        .to_string()
+}
+
+fn default_purge_state_file() -> String {
+    std::env::temp_dir()
+        .join("cinnamon-product-purge-lastrun")
+        .to_string_lossy()
+        .to_string()
+}
 
 impl Config {
     pub fn from_env() -> Result<Config, ConfigError> {
@@ -152,6 +168,9 @@ impl Config {
             bcrypt_salt_rounds,
             redis_url: get("REDIS_URL"),
             uploads_dir: get("UPLOADS_DIR").unwrap_or_else(|| "uploads".to_string()),
+            temp_uploads_dir: get("TEMP_UPLOADS_DIR").unwrap_or_else(default_temp_uploads_dir),
+            purge_state_file: get("PRODUCT_PURGE_STATE_FILE")
+                .unwrap_or_else(default_purge_state_file),
             log_level: get("LOG_LEVEL"),
             resend_api_key,
             resend_from,
@@ -181,6 +200,8 @@ impl Config {
             bcrypt_salt_rounds: 4,
             redis_url: None,
             uploads_dir: "uploads".to_string(),
+            temp_uploads_dir: default_temp_uploads_dir(),
+            purge_state_file: default_purge_state_file(),
             log_level: None,
             resend_api_key: None,
             resend_from: Some("Cinnamon <no-reply@cinnamon.test>".to_string()),

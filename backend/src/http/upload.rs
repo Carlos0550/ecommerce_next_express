@@ -106,13 +106,37 @@ pub async fn read_upload(
     file_field: &str,
     text_fields: &[&str],
 ) -> Result<Parsed, UploadError> {
+    let mut many = read_uploads(state, req, file_field, 1, text_fields).await?;
+    Ok(Parsed {
+        file: many.files.pop(),
+        fields: many.fields,
+    })
+}
+
+#[derive(Default)]
+pub struct ParsedMany {
+    pub files: Vec<Upload>,
+    pub fields: Vec<(String, String)>,
+}
+
+pub fn is_multipart_request(req: &Request) -> bool {
+    is_multipart(req)
+}
+
+pub async fn read_uploads(
+    state: &AppState,
+    req: Request,
+    file_field: &str,
+    max_files: usize,
+    text_fields: &[&str],
+) -> Result<ParsedMany, UploadError> {
     if !is_multipart(&req) {
-        return Ok(Parsed::default());
+        return Ok(ParsedMany::default());
     }
     let mut multipart = Multipart::from_request(req, state)
         .await
         .map_err(stream_error)?;
-    let mut parsed = Parsed::default();
+    let mut parsed = ParsedMany::default();
 
     while let Some(mut field) = multipart.next_field().await.map_err(stream_error)? {
         let file_name = field.file_name().map(|name| base_name(name).to_string());
@@ -146,7 +170,7 @@ pub async fn read_upload(
                 while field.chunk().await.map_err(stream_error)?.is_some() {}
             }
             Some(name) => {
-                if field.name() != Some(file_field) || parsed.file.is_some() {
+                if field.name() != Some(file_field) || parsed.files.len() >= max_files {
                     return Err(unexpected_field());
                 }
                 let content_type = field.content_type().unwrap_or("text/plain").to_string();
@@ -168,7 +192,7 @@ pub async fn read_upload(
                     }
                     bytes.extend_from_slice(&chunk);
                 }
-                parsed.file = Some(Upload {
+                parsed.files.push(Upload {
                     original_name: name,
                     content_type,
                     bytes,

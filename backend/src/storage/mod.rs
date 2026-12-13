@@ -29,6 +29,10 @@ pub trait Storage: Send + Sync {
 
     fn public_url(&self, key: &str) -> String;
 
+    fn public_base(&self) -> String;
+
+    fn bucket(&self) -> String;
+
     fn key_from_url(&self, url: &str) -> Option<String>;
 
     async fn put_receipt(

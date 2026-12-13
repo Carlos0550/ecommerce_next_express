@@ -40,6 +40,7 @@ pub mod e3;
 pub mod e4;
 pub mod e5;
 pub mod e6;
+pub mod e7;
 
 pub struct MemStorage {
     objects: Mutex<HashMap<String, (Vec<u8>, String)>>,
@@ -97,6 +98,14 @@ impl Storage for MemStorage {
 
     fn public_url(&self, key: &str) -> String {
         format!("http://storage.test/images/{key}")
+    }
+
+    fn public_base(&self) -> String {
+        "http://storage.test".to_string()
+    }
+
+    fn bucket(&self) -> String {
+        "images".to_string()
     }
 
     fn key_from_url(&self, url: &str) -> Option<String> {

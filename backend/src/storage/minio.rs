@@ -32,9 +32,10 @@ impl MinioStorage {
         } else {
             "http"
         };
-        let endpoint: reqwest::Url = format!("{scheme}://{}:{}", config.minio_endpoint, config.minio_port)
-            .parse()
-            .map_err(|e| StorageError::Config(format!("MINIO_ENDPOINT: {e}")))?;
+        let endpoint: reqwest::Url =
+            format!("{scheme}://{}:{}", config.minio_endpoint, config.minio_port)
+                .parse()
+                .map_err(|e| StorageError::Config(format!("MINIO_ENDPOINT: {e}")))?;
         let bucket = Bucket::new(
             endpoint.clone(),
             UrlStyle::Path,
@@ -234,6 +235,14 @@ impl Storage for MinioStorage {
 
     fn public_url(&self, key: &str) -> String {
         format!("{}/{}/{}", self.public_base, self.bucket_name, key)
+    }
+
+    fn public_base(&self) -> String {
+        self.public_base.clone()
+    }
+
+    fn bucket(&self) -> String {
+        self.bucket_name.clone()
     }
 
     fn key_from_url(&self, url: &str) -> Option<String> {

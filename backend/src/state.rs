@@ -4,6 +4,7 @@ use sqlx::PgPool;
 
 use crate::config::Config;
 use crate::mail::Mailer;
+use crate::products::drafts::DraftStore;
 use crate::storage::Storage;
 
 #[derive(Clone)]
@@ -12,6 +13,7 @@ pub struct AppState {
     pub config: Arc<Config>,
     pub storage: Arc<dyn Storage>,
     pub mailer: Arc<dyn Mailer>,
+    pub drafts: Arc<DraftStore>,
 }
 
 impl AppState {
@@ -26,6 +28,7 @@ impl AppState {
             config: Arc::new(config),
             storage,
             mailer,
+            drafts: Arc::new(DraftStore::default()),
         }
     }
 }
