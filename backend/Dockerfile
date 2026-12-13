@@ -14,6 +14,7 @@ RUN mkdir src && \
 
 COPY migrations ./migrations
 COPY src ./src
+COPY templates ./templates
 RUN touch src/main.rs src/lib.rs && cargo build --release
 
 FROM debian:bookworm-slim AS runner

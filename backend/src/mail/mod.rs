@@ -1,5 +1,8 @@
 mod log;
+pub mod palettes;
 mod resend;
+pub mod templates;
+pub mod theme;
 
 use async_trait::async_trait;
 

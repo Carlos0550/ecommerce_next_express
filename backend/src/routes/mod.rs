@@ -1,6 +1,9 @@
+pub mod auth;
 pub mod docs;
 pub mod health;
+pub mod profile;
 pub mod storage;
+pub mod users;
 
 use axum::Router;
 
@@ -9,7 +12,10 @@ use crate::state::AppState;
 pub fn router(production: bool) -> Router<AppState> {
     let mut router = Router::new()
         .merge(health::router())
-        .merge(storage::router());
+        .merge(storage::router())
+        .merge(auth::router())
+        .merge(users::router())
+        .merge(profile::router());
     if !production {
         router = router.merge(docs::router());
     }

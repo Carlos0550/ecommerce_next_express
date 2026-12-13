@@ -34,15 +34,30 @@ use tokio::{
 use tower::ServiceExt;
 use tracing_subscriber::fmt::MakeWriter;
 
+pub mod e1;
+
 pub struct MemStorage {
     objects: Mutex<HashMap<String, (Vec<u8>, String)>>,
+    fail: bool,
 }
 
 impl MemStorage {
     pub fn new() -> Self {
         Self {
             objects: Mutex::new(HashMap::new()),
+            fail: false,
         }
+    }
+
+    pub fn failing() -> Self {
+        Self {
+            objects: Mutex::new(HashMap::new()),
+            fail: true,
+        }
+    }
+
+    pub fn get(&self, key: &str) -> Option<(Vec<u8>, String)> {
+        self.objects.lock().unwrap().get(key).cloned()
     }
 
     pub fn keys(&self) -> Vec<String> {
@@ -60,6 +75,9 @@ impl Storage for MemStorage {
         bytes: Vec<u8>,
         content_type: &str,
     ) -> Result<String, StorageError> {
+        if self.fail {
+            return Err(StorageError::Request("storage caído".to_string()));
+        }
         self.objects
             .lock()
             .unwrap()
@@ -84,12 +102,21 @@ impl Storage for MemStorage {
 
 pub struct MemMailer {
     sent: Mutex<Vec<Email>>,
+    fail: bool,
 }
 
 impl MemMailer {
     pub fn new() -> Self {
         Self {
             sent: Mutex::new(Vec::new()),
+            fail: false,
+        }
+    }
+
+    pub fn failing() -> Self {
+        Self {
+            sent: Mutex::new(Vec::new()),
+            fail: true,
         }
     }
 
@@ -101,6 +128,9 @@ impl MemMailer {
 #[async_trait]
 impl Mailer for MemMailer {
     async fn send(&self, email: Email) -> Result<(), MailError> {
+        if self.fail {
+            return Err(MailError::Request("correo caído".to_string()));
+        }
         self.sent.lock().unwrap().push(email);
         Ok(())
     }

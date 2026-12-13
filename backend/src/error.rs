@@ -128,13 +128,84 @@ impl From<sqlx::Error> for AppError {
             sqlx::Error::RowNotFound => AppError::not_found("not_found", "Recurso no encontrado"),
             sqlx::Error::Database(db) => match db.code().as_deref() {
                 Some("23505") => AppError::conflict("unique_violation", "Recurso duplicado"),
-                Some("23503") => {
+                Some("23503") | Some("23001") => {
                     AppError::conflict("foreign_key_violation", "Violación de referencia")
                 }
                 _ => AppError::bad_request("database_error", "Error de base de datos"),
             },
             _ => AppError::internal(error.to_string()),
         }
+    }
+}
+
+impl AppError {
+    pub fn missing_fields(fields: &[&str]) -> AppError {
+        AppError::bad_request(
+            "missing_fields",
+            format!("Campos requeridos: {}", fields.join(", ")),
+        )
+        .with_details(json!({ "fields": fields }))
+    }
+
+    pub fn invalid_credentials() -> AppError {
+        AppError::unauthorized("invalid_credentials", "Credenciales inválidas")
+    }
+
+    pub fn invalid_old_password() -> AppError {
+        AppError::unauthorized("invalid_old_password", "La contraseña actual es incorrecta")
+    }
+
+    pub fn email_taken() -> AppError {
+        AppError::conflict("email_already_registered", "El correo ya está registrado")
+    }
+
+    pub fn user_not_found() -> AppError {
+        AppError::not_found("user_not_found", "Usuario no encontrado")
+    }
+
+    pub fn admin_registration_disabled() -> AppError {
+        AppError::forbidden(
+            "admin_registration_disabled",
+            "El registro de administradores no está habilitado",
+        )
+    }
+
+    pub fn invalid_email() -> AppError {
+        AppError::bad_request("invalid_email", "Email inválido")
+    }
+
+    pub fn weak_password() -> AppError {
+        AppError::bad_request(
+            "weak_password",
+            "La contraseña debe tener al menos 6 caracteres, una minúscula, una mayúscula y un número",
+        )
+    }
+
+    pub fn invalid_reset_token() -> AppError {
+        AppError::bad_request(
+            "invalid_reset_token",
+            "El link de recuperación no es válido o venció",
+        )
+    }
+
+    pub fn image_upload_failed() -> AppError {
+        AppError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "image_upload_failed",
+            "Error al subir la imagen",
+        )
+    }
+
+    pub fn database_validation() -> AppError {
+        AppError::bad_request(
+            "database_validation_error",
+            "Datos inválidos para la base de datos",
+        )
+    }
+
+    pub fn validation_issues(issues: Vec<Value>) -> AppError {
+        AppError::bad_request("validation_error", "Datos de entrada inválidos")
+            .with_details(Value::Array(issues))
     }
 }
 

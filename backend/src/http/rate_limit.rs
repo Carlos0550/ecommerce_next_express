@@ -25,12 +25,14 @@ enum Kind {
     Upload,
 }
 
-const ROUTES: [(&str, Kind); 7] = [
+const ROUTES: [(&str, Kind); 9] = [
     ("/api/admin/login", Kind::Auth),
     ("/api/admin/password/reset", Kind::Auth),
     ("/api/shop/login", Kind::Auth),
     ("/api/shop/password/reset", Kind::Auth),
     ("/api/shop/register", Kind::Register),
+    ("/api/login", Kind::Auth),
+    ("/api/register", Kind::Register),
     ("/api/orders/create", Kind::Checkout),
     ("/api/products/save-product", Kind::Upload),
 ];
