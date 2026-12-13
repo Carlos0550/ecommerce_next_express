@@ -353,7 +353,7 @@ export function SalesTableLegacy({
                     }}
                     itemStyle={{ color: "var(--color-accent)" }}
                     labelFormatter={(label) => formatChartDate(String(label))}
-                    formatter={(value: number) => [formatARS(value), "Ingresos"]}
+                    formatter={(value) => [formatARS(Number(value)), "Ingresos"]}
                   />
                   <Area
                     type="monotone"
