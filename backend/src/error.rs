@@ -203,6 +203,10 @@ impl AppError {
         )
     }
 
+    pub fn invalid_payload(details: Value) -> AppError {
+        AppError::bad_request("invalid_payload", "Datos inválidos").with_details(details)
+    }
+
     pub fn validation_issues(issues: Vec<Value>) -> AppError {
         AppError::bad_request("validation_error", "Datos de entrada inválidos")
             .with_details(Value::Array(issues))

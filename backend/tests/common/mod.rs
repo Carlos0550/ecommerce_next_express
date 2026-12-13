@@ -36,6 +36,7 @@ use tracing_subscriber::fmt::MakeWriter;
 
 pub mod e1;
 pub mod e2;
+pub mod e3;
 
 pub struct MemStorage {
     objects: Mutex<HashMap<String, (Vec<u8>, String)>>,

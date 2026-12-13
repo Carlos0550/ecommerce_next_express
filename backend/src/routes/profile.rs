@@ -1,9 +1,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::Router;
-use axum::extract::{DefaultBodyLimit, FromRequest, Multipart, Request, State};
-use axum::http::StatusCode;
-use axum::http::header::CONTENT_TYPE;
+use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use serde::Serialize;
@@ -13,13 +11,8 @@ use sqlx::{AssertSqlSafe, FromRow, Postgres, QueryBuilder};
 use crate::auth::extract::AuthUser;
 use crate::error::AppError;
 use crate::http::Json;
+use crate::http::upload::{MAX_BODY_BYTES, UploadError, check_magic_bytes, read_upload};
 use crate::state::AppState;
-
-const MAX_IMAGE_BYTES: usize = 30 * 1024 * 1024;
-const MAX_FIELD_BYTES: usize = 1024 * 1024;
-const MAX_BODY_BYTES: usize = 40 * 1024 * 1024;
-const ALLOWED_EXTENSIONS: [&str; 5] = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
-const ALLOWED_MIME: [&str; 4] = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -150,143 +143,6 @@ async fn update_me(
     Ok(Json(json!({ "ok": true, "user": record })))
 }
 
-enum AvatarError {
-    App(AppError),
-    Raw(StatusCode, Value),
-}
-
-impl From<AppError> for AvatarError {
-    fn from(error: AppError) -> Self {
-        AvatarError::App(error)
-    }
-}
-
-impl From<sqlx::Error> for AvatarError {
-    fn from(error: sqlx::Error) -> Self {
-        AvatarError::App(error.into())
-    }
-}
-
-impl IntoResponse for AvatarError {
-    fn into_response(self) -> Response {
-        match self {
-            AvatarError::App(error) => error.into_response(),
-            AvatarError::Raw(status, body) => (status, Json(body)).into_response(),
-        }
-    }
-}
-
-fn multer_error(error: &str, message: &str) -> AvatarError {
-    AvatarError::Raw(
-        StatusCode::BAD_REQUEST,
-        json!({ "error": error, "message": message }),
-    )
-}
-
-fn unexpected_field() -> AvatarError {
-    multer_error("Error al subir imagen", "Unexpected field")
-}
-
-fn invalid_format(message: &str) -> AvatarError {
-    multer_error("Formato inválido", message)
-}
-
-fn stream_error(error: impl std::fmt::Display) -> AvatarError {
-    AvatarError::App(AppError::internal(error.to_string()))
-}
-
-fn base_name(name: &str) -> &str {
-    name.rsplit(['/', '\\']).next().unwrap_or(name)
-}
-
-fn extension(name: &str) -> String {
-    match name.rfind('.') {
-        Some(index) if index > 0 => name[index..].to_ascii_lowercase(),
-        _ => String::new(),
-    }
-}
-
-struct Upload {
-    original_name: String,
-    content_type: String,
-    bytes: Vec<u8>,
-}
-
-fn is_multipart(req: &Request) -> bool {
-    req.headers()
-        .get(CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| value.to_ascii_lowercase().starts_with("multipart/"))
-}
-
-async fn read_upload(state: &AppState, req: Request) -> Result<Option<Upload>, AvatarError> {
-    if !is_multipart(&req) {
-        return Ok(None);
-    }
-    let mut multipart = Multipart::from_request(req, state)
-        .await
-        .map_err(stream_error)?;
-    let mut upload: Option<Upload> = None;
-
-    while let Some(mut field) = multipart.next_field().await.map_err(stream_error)? {
-        let file_name = field.file_name().map(|name| base_name(name).to_string());
-        match file_name {
-            None => {
-                let mut size = 0usize;
-                while let Some(chunk) = field.chunk().await.map_err(stream_error)? {
-                    size += chunk.len();
-                    if size > MAX_FIELD_BYTES {
-                        return Err(multer_error(
-                            "Error al subir imagen",
-                            "Field value too long",
-                        ));
-                    }
-                }
-            }
-            Some(name) if name.is_empty() => {
-                while field.chunk().await.map_err(stream_error)?.is_some() {}
-            }
-            Some(name) => {
-                if field.name() != Some("image") || upload.is_some() {
-                    return Err(unexpected_field());
-                }
-                let content_type = field.content_type().unwrap_or("text/plain").to_string();
-                if !content_type.starts_with("image/") {
-                    return Err(invalid_format("Solo se permiten archivos de imagen"));
-                }
-                if !ALLOWED_EXTENSIONS.contains(&extension(&name).as_str()) {
-                    return Err(invalid_format(
-                        "Formato de imagen no permitido. Use: .jpg, .jpeg, .png, .gif, .webp",
-                    ));
-                }
-                let mut bytes = Vec::new();
-                while let Some(chunk) = field.chunk().await.map_err(stream_error)? {
-                    if bytes.len() + chunk.len() > MAX_IMAGE_BYTES {
-                        return Err(multer_error(
-                            "Imagen demasiado grande",
-                            "El tamaño de la imagen excede el límite de 30MB",
-                        ));
-                    }
-                    bytes.extend_from_slice(&chunk);
-                }
-                upload = Some(Upload {
-                    original_name: name,
-                    content_type,
-                    bytes,
-                });
-            }
-        }
-    }
-    Ok(upload)
-}
-
-fn invalid_file_type(message: &str) -> AvatarError {
-    AvatarError::Raw(
-        StatusCode::BAD_REQUEST,
-        json!({ "ok": false, "error": "invalid_file_type", "message": message }),
-    )
-}
-
 fn storage_key(user_id: i32, original_name: &str) -> String {
     let millis = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -304,15 +160,10 @@ async fn avatar(State(state): State<AppState>, user: AuthUser, req: Request) -> 
     }
 }
 
-async fn store_avatar(state: &AppState, user_id: i32, req: Request) -> Result<Value, AvatarError> {
-    let upload = read_upload(state, req).await?;
+async fn store_avatar(state: &AppState, user_id: i32, req: Request) -> Result<Value, UploadError> {
+    let upload = read_upload(state, req, "image", &[]).await?.file;
     if let Some(upload) = &upload {
-        let detected = infer::get(&upload.bytes).map(|kind| kind.mime_type());
-        if !detected.is_some_and(|mime| ALLOWED_MIME.contains(&mime)) {
-            return Err(invalid_file_type(
-                "El contenido del archivo no coincide con un formato de imagen permitido",
-            ));
-        }
+        check_magic_bytes(upload)?;
     }
     let Some(upload) = upload else {
         return Err(AppError::missing_fields(&["image"]).into());

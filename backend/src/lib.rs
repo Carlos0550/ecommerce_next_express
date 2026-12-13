@@ -1,8 +1,10 @@
 pub mod app;
 pub mod auth;
+pub mod business;
 pub mod cart;
 pub mod config;
 pub mod db;
+pub mod egresos;
 pub mod error;
 pub mod http;
 pub mod mail;
@@ -10,4 +12,5 @@ pub mod routes;
 pub mod state;
 pub mod storage;
 pub mod telemetry;
+pub mod text;
 pub mod tls;

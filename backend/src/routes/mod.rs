@@ -1,6 +1,8 @@
 pub mod auth;
+pub mod business;
 pub mod cart;
 pub mod docs;
+pub mod egresos;
 pub mod faq;
 pub mod health;
 pub mod profile;
@@ -19,7 +21,9 @@ pub fn router(production: bool) -> Router<AppState> {
         .merge(users::router())
         .merge(profile::router())
         .merge(faq::router())
-        .merge(cart::router());
+        .merge(cart::router())
+        .merge(business::router())
+        .merge(egresos::router());
     if !production {
         router = router.merge(docs::router());
     }
