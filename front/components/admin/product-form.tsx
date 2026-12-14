@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
@@ -13,17 +13,6 @@ import {
 import type { Product, Category } from "@/lib/types";
 import { Icon } from "@/components/brand";
 
-export type ProductDraftSeed = {
-  tempId: string;
-  title: string;
-  price: string | number;
-  stock: string | number;
-  category_id?: string;
-  sku?: string;
-  imageUrl: string;
-  createdAt?: number;
-};
-
 function extractImageUrls(
   images: Product["images"],
 ): string[] {
@@ -34,59 +23,30 @@ function extractImageUrls(
     .filter((u): u is string => !!u);
 }
 
-export type ProductFormMode = "create" | "edit";
-
 export function ProductForm({
-  mode,
   product,
   categories,
-  initialDraft,
   onSuccessRedirect = "/admin/products",
 }: {
-  mode: ProductFormMode;
-  product?: Product | null;
+  product: Product;
   categories: Category[];
-  initialDraft?: ProductDraftSeed | null;
   onSuccessRedirect?: string;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const isEdit = mode === "edit";
 
-  const initFromProduct = product
-    ? {
-        title: product.title ?? "",
-        price: product.price != null ? String(product.price) : "",
-        stock: product.stock != null ? String(product.stock) : "",
-        category_id: product.category_id ? String(product.category_id) : "",
-        sku: product.sku ?? "",
-      }
-    : {
-        title: "",
-        price: "",
-        stock: "",
-        category_id: "",
-        sku: "",
-      };
-
-  const initFromDraft = initialDraft
-    ? {
-        title: initialDraft.title ?? "",
-        price: initialDraft.price != null ? String(initialDraft.price) : "",
-        stock: initialDraft.stock != null ? String(initialDraft.stock) : "",
-        category_id: initialDraft.category_id ?? "",
-        sku: initialDraft.sku ?? "",
-      }
-    : null;
-
-  const defaults = initFromDraft ?? initFromProduct;
-  const initialExisting = initialDraft ? [] : extractImageUrls(product?.images);
-  const initialDraftPreviewSrc = initialDraft?.imageUrl;
+  const defaults = {
+    title: product.title ?? "",
+    price: product.price != null ? String(product.price) : "",
+    stock: product.stock != null ? String(product.stock) : "",
+    category_id: product.category_id ? String(product.category_id) : "",
+  };
 
   const [files, setFiles] = useState<File[]>([]);
   const [newPreviews, setNewPreviews] = useState<string[]>([]);
-  const [existingUrls, setExistingUrls] = useState<string[]>(initialExisting);
-  const [draftImagePreview, setDraftImagePreview] = useState<string | null>(null);
+  const [existingUrls, setExistingUrls] = useState<string[]>(() =>
+    extractImageUrls(product.images),
+  );
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -99,36 +59,10 @@ export function ProductForm({
     defaultValues: defaults,
   });
 
-  useEffect(() => {
-    if (!initialDraftPreviewSrc) return;
-    let cancelled = false;
-    let previewUrl: string | null = null;
-    (async () => {
-      try {
-        const { data } = await api.get<Blob>(initialDraftPreviewSrc, {
-          responseType: "blob",
-        });
-        if (cancelled) return;
-        previewUrl = URL.createObjectURL(data);
-        setDraftImagePreview(previewUrl);
-      } catch {
-        if (!cancelled) setDraftImagePreview(null);
-      }
-    })();
-    return () => {
-      cancelled = true;
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-    };
-  }, [initialDraftPreviewSrc]);
-
   const submit = async (values: ProductFormInput) => {
     setServerError(null);
 
-    if (!isEdit && !initialDraft && files.length === 0) {
-      setServerError("Subí al menos una imagen para crear el producto");
-      return;
-    }
-    if (isEdit && existingUrls.length === 0 && files.length === 0) {
+    if (existingUrls.length === 0 && files.length === 0) {
       setServerError("Subí al menos una imagen");
       return;
     }
@@ -138,34 +72,20 @@ export function ProductForm({
     form.append("price", String(values.price));
     form.append("stock", String(values.stock));
     if (values.category_id) form.append("category_id", values.category_id);
-    if (values.sku) form.append("sku", values.sku);
     for (const f of files) form.append("productImages", f);
 
-    if (isEdit && product) {
-      const originalUrls = extractImageUrls(product.images);
-      const deletedUrls = originalUrls.filter((u) => !existingUrls.includes(u));
-      form.append("existingImageUrls", JSON.stringify(existingUrls));
-      form.append("deletedImageUrls", JSON.stringify(deletedUrls));
-    }
+    const originalUrls = extractImageUrls(product.images);
+    const deletedUrls = originalUrls.filter((u) => !existingUrls.includes(u));
+    form.append("existingImageUrls", JSON.stringify(existingUrls));
+    form.append("deletedImageUrls", JSON.stringify(deletedUrls));
 
     setSubmitting(true);
     try {
-      if (isEdit && product) {
-        await api.put(`/products/${product.id}`, form, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
-      } else {
-        await api.post("/products/save-product", form, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
-      }
-      if (initialDraft?.tempId) {
-        await api.delete(`/products/draft/${initialDraft.tempId}`).catch(() => undefined);
-      }
+      await api.put(`/products/${product.id}`, form, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
       void queryClient.invalidateQueries({ queryKey: ["products"] });
-      if (isEdit && product) {
-        void queryClient.invalidateQueries({ queryKey: ["product", product.id] });
-      }
+      void queryClient.invalidateQueries({ queryKey: ["product", product.id] });
       router.push(onSuccessRedirect);
       router.refresh();
     } catch (err) {
@@ -192,8 +112,7 @@ export function ProductForm({
   const removeExisting = (url: string) =>
     setExistingUrls((cur) => cur.filter((u) => u !== url));
 
-  const hasAnyImage =
-    files.length > 0 || existingUrls.length > 0 || !!draftImagePreview;
+  const hasAnyImage = files.length > 0 || existingUrls.length > 0;
 
   return (
     <form
@@ -210,12 +129,7 @@ export function ProductForm({
         <div className="text-[11px] font-semibold uppercase tracking-[1px] text-[var(--color-text-dim)]">
           Imagen principal
         </div>
-        <label
-          className={cnDropzone(
-            !hasAnyImage,
-            !isEdit && !initialDraft && files.length === 0,
-          )}
-        >
+        <label className={cnDropzone(!hasAnyImage, false)}>
           <input
             type="file"
             accept="image/*"
@@ -223,18 +137,11 @@ export function ProductForm({
             onChange={onPick}
             className="hidden"
           />
-          {draftImagePreview ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={draftImagePreview}
-              alt=""
-              className="h-full w-full object-cover"
-            />
-          ) : existingUrls.length === 0 && newPreviews.length === 0 ? (
+          {existingUrls.length === 0 && newPreviews.length === 0 ? (
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-[var(--color-text-dim)]">
               <Icon name="upload" size={28} />
               <div className="text-[13px] font-medium">
-                {isEdit ? "Subí una nueva imagen" : "Subí la imagen del producto"}
+                Subí una nueva imagen
               </div>
               <div className="text-[11px]">PNG, JPG, WEBP hasta 30MB</div>
             </div>
@@ -285,11 +192,6 @@ export function ProductForm({
             {files.length} archivo(s) nuevo(s) listo(s) para subir
           </div>
         )}
-        {initialDraft && draftImagePreview && (
-          <div className="rounded-md bg-[var(--color-warning)]/10 px-2 py-1 text-[11px] text-[var(--color-warning)]">
-            Estas recuperando un borrador. La imagen expira en 30 min.
-          </div>
-        )}
       </div>
 
       <div className="flex flex-col gap-4">
@@ -316,13 +218,6 @@ export function ProductForm({
               ))}
             </select>
           </Field>
-          <Field label="SKU" hint="Opcional, para control interno">
-            <input
-              {...register("sku")}
-              placeholder="LMV-013"
-              className={inputCls + " font-mono"}
-            />
-          </Field>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -336,7 +231,7 @@ export function ProductForm({
                 type="number"
                 step="0.01"
                 min="0"
-                placeholder="8900"
+                placeholder="Precio"
                 className={inputCls + " pl-7"}
               />
             </div>
@@ -371,13 +266,7 @@ export function ProductForm({
           {submitting && (
             <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-[var(--color-button-text)] border-t-transparent" />
           )}
-          {submitting
-            ? isEdit
-              ? "Guardando…"
-              : "Creando…"
-            : isEdit
-              ? "Guardar cambios"
-              : "Crear producto"}
+          {submitting ? "Guardando…" : "Guardar cambios"}
         </button>
       </div>
     </form>

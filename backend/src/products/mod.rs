@@ -754,7 +754,37 @@ fn slot_error(index: usize, message: &str) -> Value {
     json!({ "index": index, "status": "error", "message": message })
 }
 
-async fn bulk_slot(state: &AppState, slot: &Value, file: Upload) -> Result<String, String> {
+fn slot_images(slot: &Value) -> Result<usize, AppError> {
+    let invalid = || {
+        AppError::bad_request(
+            "invalid_images",
+            "Cada producto lleva entre 1 y 10 imágenes",
+        )
+    };
+    let count = match slot.get("images") {
+        None | Some(Value::Null) => 1,
+        Some(Value::Number(n)) => n.as_u64().ok_or_else(invalid)?,
+        Some(Value::String(text))
+            if !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit()) =>
+        {
+            text.parse::<u64>().map_err(|_| invalid())?
+        }
+        _ => return Err(invalid()),
+    };
+    if (1..=10).contains(&count) {
+        Ok(count as usize)
+    } else {
+        Err(invalid())
+    }
+}
+
+async fn discard_all(state: &AppState, keys: &[String]) {
+    for key in keys {
+        discard(state, key).await;
+    }
+}
+
+async fn bulk_slot(state: &AppState, slot: &Value, files: Vec<Upload>) -> Result<String, String> {
     let title = as_trimmed(slot.get("title")).filter(|t| !t.is_empty());
     let Some(title) = title else {
         return Err("Título requerido".into());
@@ -770,9 +800,20 @@ async fn bulk_slot(state: &AppState, slot: &Value, file: Upload) -> Result<Strin
         return Err("Stock inválido".into());
     };
     let category = as_trimmed(slot.get("category_id")).filter(|c| !c.is_empty());
-    let (key, url) = upload_image(state, "products", "product", file)
-        .await
-        .map_err(|e| e.message.clone())?;
+    let mut keys: Vec<String> = Vec::with_capacity(files.len());
+    let mut urls: Vec<String> = Vec::with_capacity(files.len());
+    for file in files {
+        match upload_image(state, "products", "product", file).await {
+            Ok((key, url)) => {
+                keys.push(key);
+                urls.push(url);
+            }
+            Err(error) => {
+                discard_all(state, &keys).await;
+                return Err(error.message.clone());
+            }
+        }
+    }
     let failed = |message: &str| message.to_string();
     let outcome: Result<String, String> = async {
         if let Some(category) = &category {
@@ -793,7 +834,7 @@ async fn bulk_slot(state: &AppState, slot: &Value, file: Upload) -> Result<Strin
         .bind(&title)
         .bind(price.to_string())
         .bind(&category)
-        .bind(json!([url]))
+        .bind(json!(urls))
         .bind(stock)
         .execute(&state.db)
         .await
@@ -805,7 +846,7 @@ async fn bulk_slot(state: &AppState, slot: &Value, file: Upload) -> Result<Strin
     }
     .await;
     if outcome.is_err() {
-        discard(state, &key).await;
+        discard_all(state, &keys).await;
     }
     outcome
 }
@@ -815,20 +856,27 @@ pub async fn bulk(
     slots: Vec<Value>,
     files: Vec<Upload>,
 ) -> Result<(bool, Value), AppError> {
-    if files.len() != slots.len() {
+    let counts = slots
+        .iter()
+        .map(slot_images)
+        .collect::<Result<Vec<usize>, AppError>>()?;
+    let expected: usize = counts.iter().sum();
+    if files.len() != expected {
         return Err(AppError::bad_request(
             "files_mismatch",
             format!(
-                "La cantidad de imágenes ({}) no coincide con la cantidad de productos ({})",
+                "La cantidad de imágenes ({}) no coincide con la esperada ({})",
                 files.len(),
-                slots.len()
+                expected
             ),
         ));
     }
     let mut results = Vec::with_capacity(slots.len());
     let mut created = 0;
-    for (index, (slot, file)) in slots.iter().zip(files).enumerate() {
-        match bulk_slot(state, slot, file).await {
+    let mut files = files.into_iter();
+    for (index, (slot, count)) in slots.iter().zip(counts).enumerate() {
+        let own: Vec<Upload> = files.by_ref().take(count).collect();
+        match bulk_slot(state, slot, own).await {
             Ok(id) => {
                 created += 1;
                 results.push(json!({ "index": index, "status": "ok", "productId": id }));
