@@ -24,12 +24,13 @@ pub struct Config {
     pub sales_email_to: Option<String>,
     pub store_url: Option<String>,
     pub administrative_panel_url: Option<String>,
-    pub minio_endpoint: String,
-    pub minio_port: u16,
-    pub minio_use_ssl: bool,
-    pub minio_access_key: String,
-    pub minio_secret_key: String,
-    pub minio_bucket: String,
+    pub rustfs_endpoint: String,
+    pub rustfs_port: u16,
+    pub rustfs_use_ssl: bool,
+    pub rustfs_access_key: String,
+    pub rustfs_secret_key: String,
+    pub rustfs_bucket: String,
+    pub rustfs_public_url: Option<String>,
     pub trust_proxy: u32,
     pub warnings: Vec<String>,
 }
@@ -114,11 +115,11 @@ impl Config {
         let resend_from = require_in_production("RESEND_FROM");
         let store_url = require_in_production("STORE_URL");
         let administrative_panel_url = require_in_production("ADMINISTRATIVE_PANEL_URL");
-        let minio_endpoint = require_in_production("MINIO_ENDPOINT");
-        let minio_port_raw = require_in_production("MINIO_PORT");
-        let minio_use_ssl_raw = require_in_production("MINIO_USE_SSL");
-        let minio_access_key = require_in_production("MINIO_ACCESS_KEY");
-        let minio_secret_key = require_in_production("MINIO_SECRET_KEY");
+        let rustfs_endpoint = require_in_production("RUSTFS_ENDPOINT");
+        let rustfs_port_raw = require_in_production("RUSTFS_PORT");
+        let rustfs_use_ssl_raw = require_in_production("RUSTFS_USE_SSL");
+        let rustfs_access_key = require_in_production("RUSTFS_ACCESS_KEY");
+        let rustfs_secret_key = require_in_production("RUSTFS_SECRET_KEY");
 
         if !missing.is_empty() {
             return Err(ConfigError::Missing(missing));
@@ -136,7 +137,7 @@ impl Config {
         let bcrypt_salt_rounds =
             parse_number::<u32>(get("BCRYPT_SALT_ROUNDS"), "BCRYPT_SALT_ROUNDS", 10)?;
         let trust_proxy = parse_number::<u32>(get("TRUST_PROXY"), "TRUST_PROXY", 0)?;
-        let minio_port = parse_number::<u16>(minio_port_raw, "MINIO_PORT", 9000)?;
+        let rustfs_port = parse_number::<u16>(rustfs_port_raw, "RUSTFS_PORT", 9000)?;
 
         let allowed_origins = get("ALLOWED_ORIGINS")
             .map(|raw| {
@@ -177,12 +178,14 @@ impl Config {
             sales_email_to: get("SALES_EMAIL_TO"),
             store_url,
             administrative_panel_url,
-            minio_endpoint: minio_endpoint.unwrap_or_else(|| "localhost".to_string()),
-            minio_port,
-            minio_use_ssl: minio_use_ssl_raw.as_deref() == Some("true"),
-            minio_access_key: minio_access_key.unwrap_or_else(|| "minioadmin".to_string()),
-            minio_secret_key: minio_secret_key.unwrap_or_else(|| "minioadmin".to_string()),
-            minio_bucket: get("MINIO_BUCKET").unwrap_or_else(|| "images".to_string()),
+            rustfs_endpoint: rustfs_endpoint.unwrap_or_else(|| "localhost".to_string()),
+            rustfs_port,
+            rustfs_use_ssl: rustfs_use_ssl_raw.as_deref() == Some("true"),
+            rustfs_access_key: rustfs_access_key.unwrap_or_else(|| "rustfsadmin".to_string()),
+            rustfs_secret_key: rustfs_secret_key.unwrap_or_else(|| "rustfsadmin".to_string()),
+            rustfs_bucket: get("RUSTFS_BUCKET").unwrap_or_else(|| "images".to_string()),
+            rustfs_public_url: get("RUSTFS_PUBLIC_URL")
+                .map(|url| url.trim_end_matches('/').to_string()),
             trust_proxy,
             warnings,
         })
@@ -208,12 +211,13 @@ impl Config {
             sales_email_to: None,
             store_url: Some("http://localhost:3001".to_string()),
             administrative_panel_url: Some("http://localhost:3000".to_string()),
-            minio_endpoint: "localhost".to_string(),
-            minio_port: 9000,
-            minio_use_ssl: false,
-            minio_access_key: "minioadmin".to_string(),
-            minio_secret_key: "minioadmin".to_string(),
-            minio_bucket: "images".to_string(),
+            rustfs_endpoint: "localhost".to_string(),
+            rustfs_port: 9000,
+            rustfs_use_ssl: false,
+            rustfs_access_key: "rustfsadmin".to_string(),
+            rustfs_secret_key: "rustfsadmin".to_string(),
+            rustfs_bucket: "images".to_string(),
+            rustfs_public_url: None,
             trust_proxy: 0,
             warnings: Vec::new(),
         }

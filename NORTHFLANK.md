@@ -7,7 +7,7 @@ Un proyecto con **2 servicios** y **2 addons**:
 | `cinnamon-backend` | Servicio (build desde Git) | `backend/Dockerfile`, contexto `backend/` |
 | `cinnamon-front` | Servicio (build desde Git) | `front/Dockerfile`, contexto `front/` |
 | PostgreSQL 18 | Addon | — |
-| MinIO | Addon, con acceso público y TLS | — |
+| RustFS | Almacenamiento S3, con acceso público y TLS | — |
 
 No hace falta Redis.
 
@@ -16,7 +16,7 @@ La mudanza de datos desde el servidor actual no está en esta guía.
 ## 1. Addons
 
 1. **PostgreSQL**, versión 18. Su URI de conexión va a `DATABASE_URL` del backend: vinculá el addon a un *secret group* del backend o copiá la URI (las claves exactas las muestra el addon en *Connection details*).
-2. **MinIO**, con el puerto S3 **público y con TLS**. Anotá el host público, el usuario y la clave. El bucket no hace falta crearlo: el backend lo crea al arrancar y le pone lectura anónima, para que las imágenes se vean por URL directa.
+2. **RustFS** (almacenamiento S3), con el puerto S3 **público y con TLS**. Anotá el host público, el usuario y la clave. El bucket no hace falta crearlo: el backend lo crea al arrancar y le pone lectura anónima, para que las imágenes se vean por URL directa.
 
 ## 2. Servicio `cinnamon-backend`
 
@@ -39,14 +39,14 @@ Variables:
 | `ADMINISTRATIVE_PANEL_URL` | URL pública del front también: el panel vive en `/admin` del mismo front |
 | `RESEND_API_KEY`, `RESEND_FROM` | Cuenta de Resend para los mails |
 | `SALES_EMAIL_TO` | Opcional: a quién avisar de cada venta |
-| `MINIO_ENDPOINT` | Host público del addon MinIO, sin `https://` |
-| `MINIO_PORT` | `443` |
-| `MINIO_USE_SSL` | `true` |
-| `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | Credenciales del addon |
-| `MINIO_BUCKET` | `images` (o el que prefieras) |
+| `RUSTFS_ENDPOINT` | Host público de RustFS, sin `https://` |
+| `RUSTFS_PORT` | `443` |
+| `RUSTFS_USE_SSL` | `true` |
+| `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY` | Credenciales de RustFS (nada de `rustfsadmin`) |
+| `RUSTFS_BUCKET` | `images` (o el que prefieras) |
 | `APP_TZ` | `America/Argentina/Buenos_Aires` |
 
-Las URLs de las imágenes se arman con `https://<MINIO_ENDPOINT>/<MINIO_BUCKET>/...`: por eso el endpoint tiene que ser el público.
+Las URLs de las imágenes se arman con `https://<RUSTFS_ENDPOINT>/<RUSTFS_BUCKET>/...`: por eso el endpoint tiene que ser el público.
 
 `PRODUCT_PURGE_STATE_FILE` guarda cuándo corrió la purga de productos borrados (los de más de 30 días). Sin volumen vive en `/tmp` y se pierde en cada deploy, así que la purga corre al arrancar cada vez: es inofensivo. Si preferís que corra solo cada 30 días, montá un volumen (por ejemplo en `/data`) y poné `PRODUCT_PURGE_STATE_FILE=/data/purge-lastrun`. Un volumen limita el servicio a una instancia.
 
@@ -65,7 +65,7 @@ Las imágenes de los borradores de productos (`TEMP_UPLOADS_DIR`) también viven
 | `NEXT_PUBLIC_API_URL` | URL pública del backend + `/api`, p. ej. `https://api.example.com/api` |
 | `NEXT_PUBLIC_SITE_URL` | URL pública del front |
 | `NEXT_PUBLIC_STORAGE_URL` | Opcional. Sin valor usa `<NEXT_PUBLIC_API_URL>/storage` |
-| `IMAGES_REMOTE_HOSTS` | Host público del addon MinIO (separá con comas si hay más de uno). Sin esto, `next/image` rechaza las imágenes del bucket |
+| `IMAGES_REMOTE_HOSTS` | Host público de RustFS (separá con comas si hay más de uno). Sin esto, `next/image` rechaza las imágenes del bucket |
 
 **Variables de runtime**:
 

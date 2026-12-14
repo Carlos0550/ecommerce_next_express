@@ -1,10 +1,10 @@
-mod minio;
+mod rustfs;
 
 use std::time::Duration;
 
 use async_trait::async_trait;
 
-pub use minio::MinioStorage;
+pub use rustfs::RustfsStorage;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StorageError {

@@ -8,7 +8,7 @@ use cinnamon_api::config::Config;
 use cinnamon_api::mail::{LogMailer, Mailer, ResendMailer};
 use cinnamon_api::products::jobs;
 use cinnamon_api::state::AppState;
-use cinnamon_api::storage::{MinioStorage, Storage};
+use cinnamon_api::storage::{RustfsStorage, Storage};
 use cinnamon_api::{db, telemetry, tls};
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
@@ -50,7 +50,7 @@ async fn run(config: Config) -> Result<(), Box<dyn std::error::Error>> {
     let pool = connect(&config.database_url).await?;
     db::migrate(&pool).await?;
 
-    let storage: Arc<dyn Storage> = Arc::new(MinioStorage::new(&config)?);
+    let storage: Arc<dyn Storage> = Arc::new(RustfsStorage::new(&config)?);
     let mailer: Arc<dyn Mailer> = if config.is_production {
         let api_key = config.resend_api_key.clone().unwrap_or_default();
         Arc::new(ResendMailer::new(api_key, config.resend_from.clone())?)

@@ -12,7 +12,7 @@ const SIGN_TTL: Duration = Duration::from_secs(60);
 const REGION: &str = "us-east-1";
 const RECEIPTS_BUCKET: &str = "comprobantes";
 
-pub struct MinioStorage {
+pub struct RustfsStorage {
     client: reqwest::Client,
     bucket: Bucket,
     receipts: Bucket,
@@ -23,44 +23,46 @@ pub struct MinioStorage {
     receipts_ready: OnceCell<()>,
 }
 
-impl MinioStorage {
-    pub fn new(config: &Config) -> Result<MinioStorage, StorageError> {
+impl RustfsStorage {
+    pub fn new(config: &Config) -> Result<RustfsStorage, StorageError> {
         crate::tls::install_crypto_provider();
 
-        let scheme = if config.minio_use_ssl {
+        let scheme = if config.rustfs_use_ssl {
             "https"
         } else {
             "http"
         };
-        let endpoint: reqwest::Url =
-            format!("{scheme}://{}:{}", config.minio_endpoint, config.minio_port)
-                .parse()
-                .map_err(|e| StorageError::Config(format!("MINIO_ENDPOINT: {e}")))?;
+        let endpoint: reqwest::Url = format!(
+            "{scheme}://{}:{}",
+            config.rustfs_endpoint, config.rustfs_port
+        )
+        .parse()
+        .map_err(|e| StorageError::Config(format!("RUSTFS_ENDPOINT: {e}")))?;
         let bucket = Bucket::new(
             endpoint.clone(),
             UrlStyle::Path,
-            config.minio_bucket.clone(),
+            config.rustfs_bucket.clone(),
             REGION,
         )
         .map_err(|e| StorageError::Config(e.to_string()))?;
         let receipts = Bucket::new(endpoint, UrlStyle::Path, RECEIPTS_BUCKET, REGION)
             .map_err(|e| StorageError::Config(e.to_string()))?;
         let credentials = Credentials::new(
-            config.minio_access_key.clone(),
-            config.minio_secret_key.clone(),
+            config.rustfs_access_key.clone(),
+            config.rustfs_secret_key.clone(),
         );
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(60))
             .build()
             .map_err(|e| StorageError::Config(e.to_string()))?;
 
-        Ok(MinioStorage {
+        Ok(RustfsStorage {
             client,
             bucket,
             receipts,
             credentials,
             public_base: public_base(config),
-            bucket_name: config.minio_bucket.clone(),
+            bucket_name: config.rustfs_bucket.clone(),
             ready: OnceCell::new(),
             receipts_ready: OnceCell::new(),
         })
@@ -174,25 +176,28 @@ impl MinioStorage {
 }
 
 fn public_base(config: &Config) -> String {
-    let protocol = if config.minio_use_ssl {
+    if let Some(url) = &config.rustfs_public_url {
+        return url.clone();
+    }
+    let protocol = if config.rustfs_use_ssl {
         "https"
     } else {
         "http"
     };
-    let omit_port = (config.minio_use_ssl && config.minio_port == 443)
-        || (!config.minio_use_ssl && config.minio_port == 80);
+    let omit_port = (config.rustfs_use_ssl && config.rustfs_port == 443)
+        || (!config.rustfs_use_ssl && config.rustfs_port == 80);
     if omit_port {
-        format!("{protocol}://{}", config.minio_endpoint)
+        format!("{protocol}://{}", config.rustfs_endpoint)
     } else {
         format!(
             "{protocol}://{}:{}",
-            config.minio_endpoint, config.minio_port
+            config.rustfs_endpoint, config.rustfs_port
         )
     }
 }
 
 #[async_trait]
-impl Storage for MinioStorage {
+impl Storage for RustfsStorage {
     async fn put(
         &self,
         key: &str,

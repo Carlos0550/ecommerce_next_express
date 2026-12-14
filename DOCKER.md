@@ -1,6 +1,6 @@
 # Cinnamon - Docker + Makefile
 
-Stack de desarrollo con **Backend (Rust: Axum + SQLx)** y **Frontend (Next.js)**. PostgreSQL y MinIO no se levantan acá: el backend usa los que diga `backend/.env`.
+Stack de desarrollo completo con un solo comando: **Frontend (Next.js)**, **Backend (Rust: Axum + SQLx)**, **PostgreSQL 18**, **Redis** y **RustFS** (almacenamiento S3). Sin perfiles ni `.env` previos.
 
 ## Requisitos
 
@@ -16,12 +16,18 @@ make logs                   # ver logs
 make down                   # detener
 ```
 
-**No hay `.env` raíz obligatorio**: cada app tiene el suyo (`backend/.env` y `front/.env`) y el compose los lee con `env_file`. Las variables del backend están en `backend/README.md`. Los puertos y URLs públicas usan los defaults de `docker-compose.yml`; para sobrescribir alguno, creá un `.env` opcional en la raíz (Compose lo lee solo si existe).
+**No hace falta ningún `.env`**: el compose trae la configuración de desarrollo (Postgres, Redis y RustFS apuntan a los contenedores). `backend/.env` y `front/.env` son opcionales y se leen si existen, por ejemplo para `RESEND_API_KEY`; lo que el compose define explícitamente (base, Redis, storage) tiene prioridad. Las variables del backend están en `backend/README.md`. Para cambiar puertos o credenciales, un `.env` opcional en la raíz (`BACKEND_PORT`, `FRONTEND_PORT`, `POSTGRES_PORT`, `REDIS_PORT`, `RUSTFS_API_PORT`, `RUSTFS_CONSOLE_PORT`, `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY`, `JWT_SECRET`).
 
-| Servicio  | URL                   |
-|-----------|-----------------------|
-| Frontend  | http://localhost:3001 |
-| Backend   | http://localhost:3000 |
+| Servicio         | URL / conexión                                         |
+|------------------|--------------------------------------------------------|
+| Frontend         | http://localhost:3001                                  |
+| Backend          | http://localhost:3000                                  |
+| RustFS (S3)      | http://localhost:9000                                  |
+| RustFS consola   | http://localhost:9001 (`rustfsadmin` / `rustfsadmin`)  |
+| PostgreSQL       | `postgres://cinnamon:cinnamon@localhost:5440/cinnamon` |
+| Redis            | `redis://localhost:6379`                               |
+
+El backend crea el bucket `images` (lectura pública) en la primera subida. Las URLs de las imágenes salen como `http://localhost:9000/images/...` (`RUSTFS_PUBLIC_URL`), porque el navegador no resuelve el host interno `rustfs`.
 
 ## Comandos
 
@@ -53,12 +59,13 @@ Para crear una nueva, agregá `backend/migrations/NNNN_descripcion.sql` con el n
 
 ## Tests
 
-El backend se testea contra un PostgreSQL 18 propio, que solo se levanta con el perfil `test` (puerto `127.0.0.1:5440`, sin fsync y en memoria):
+El backend se testea contra la base `cinnamon_test` del mismo contenedor de Postgres, que se crea sola la primera vez que se inicializa el volumen (`docker/postgres/01-test-db.sql`). Con el stack arriba (`make up`):
 
 ```bash
-docker compose --profile test up -d --wait postgres-test
-cd backend && DATABASE_URL=postgres://cinnamon:cinnamon@127.0.0.1:5440/cinnamon cargo nextest run
+cd backend && cargo nextest run     # usa postgres://cinnamon:cinnamon@127.0.0.1:5440/cinnamon_test (backend/.cargo/config.toml)
 ```
+
+Si el volumen de Postgres ya existía antes de este cambio, creá la base una vez con `docker compose exec postgres psql -U cinnamon -c "CREATE DATABASE cinnamon_test"`.
 
 El frontend usa Vitest: `cd front && npm test`. La suite completa corre en GitHub Actions (`.github/workflows/hd-tests.yml`) en cada PR a `dev` y `main`.
 
@@ -69,6 +76,7 @@ El frontend usa Vitest: `cd front && npm test`. La suite completa corre en GitHu
 ├── Makefile
 ├── docker-compose.yml
 ├── NORTHFLANK.md
+├── docker/postgres/       # init de Postgres (base de tests)
 ├── backend/
 │   ├── .env               # variables del backend
 │   ├── Dockerfile         # producción (multi-stage)
@@ -83,6 +91,8 @@ El frontend usa Vitest: `cd front && npm test`. La suite completa corre en GitHu
 
 ## Volúmenes nombrados
 
+- `postgres_data`, `redis_data` — datos de Postgres y Redis
+- `rustfs_data` — objetos de RustFS
 - `backend_uploads` — uploads locales
 - `backend_logs` — logs rotados
 - `backend_target`, `backend_cargo` — caché de compilación de Rust

@@ -12,6 +12,7 @@ RUN mkdir src && \
     echo "fn main() {}" > src/main.rs && \
     touch src/lib.rs && \
     cargo build && \
+    cargo clean -p cinnamon-api && \
     rm -rf src
 
 RUN mkdir -p /app/uploads /app/uploads/storage /app/logs

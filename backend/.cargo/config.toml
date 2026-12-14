@@ -1,2 +1,2 @@
 [env]
-DATABASE_URL = { value = "postgres://cinnamon:cinnamon@127.0.0.1:5440/cinnamon", force = false }
+DATABASE_URL = { value = "postgres://cinnamon:cinnamon@127.0.0.1:5440/cinnamon_test", force = false }

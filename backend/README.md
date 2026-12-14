@@ -27,8 +27,9 @@ Variables de entorno (se leen de `backend/.env` si existe):
 | `LOG_LEVEL` | Default `info` en producción y `debug` en desarrollo |
 | `REDIS_URL`, `SALES_EMAIL_TO` | Opcionales |
 | `RESEND_API_KEY`, `RESEND_FROM`, `STORE_URL`, `ADMINISTRATIVE_PANEL_URL` | Obligatorias en producción |
-| `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_USE_SSL`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | Obligatorias en producción |
-| `MINIO_BUCKET` | Default `images` |
+| `RUSTFS_ENDPOINT`, `RUSTFS_PORT`, `RUSTFS_USE_SSL`, `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY` | Obligatorias en producción |
+| `RUSTFS_BUCKET` | Default `images` |
+| `RUSTFS_PUBLIC_URL` | Opcional. Base de las URLs públicas de los objetos (`http://localhost:9000`) cuando difiere del endpoint por el que el backend llega al storage, como en Docker. Sin esto se arma con `RUSTFS_ENDPOINT`/`RUSTFS_PORT` |
 
 Al arrancar se aplican las migraciones de `migrations/`. Si la base ya tiene la tabla `_prisma_migrations`, la `0001_baseline.sql` se marca como aplicada sin ejecutarse.
 
@@ -41,7 +42,7 @@ En desarrollo, `/docs` y `/docs.json` sirven la documentación OpenAPI.
 Los tests corren contra PostgreSQL real:
 
 ```
-docker compose --profile test up -d postgres-test
+docker compose up -d --wait postgres
 cargo nextest run
 cargo llvm-cov nextest
 ```

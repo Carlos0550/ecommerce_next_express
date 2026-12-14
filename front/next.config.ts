@@ -20,6 +20,9 @@ const nextConfig: NextConfig = {
       ...remotePatternsFromHosts(process.env.IMAGES_REMOTE_HOSTS),
     ],
     dangerouslyAllowLocalIP: true,
+    // En Docker de desarrollo el front no llega a http://localhost:9000 (RustFS),
+    // así que el navegador pide las imágenes directo en vez del optimizador.
+    unoptimized: process.env.IMAGES_UNOPTIMIZED === "true",
     qualities: [75, 90],
   },
   output: "standalone",

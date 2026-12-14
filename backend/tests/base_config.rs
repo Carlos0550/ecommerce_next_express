@@ -20,12 +20,13 @@ const ALL_VARS: &[&str] = &[
     "SALES_EMAIL_TO",
     "STORE_URL",
     "ADMINISTRATIVE_PANEL_URL",
-    "MINIO_ENDPOINT",
-    "MINIO_PORT",
-    "MINIO_USE_SSL",
-    "MINIO_ACCESS_KEY",
-    "MINIO_SECRET_KEY",
-    "MINIO_BUCKET",
+    "RUSTFS_ENDPOINT",
+    "RUSTFS_PORT",
+    "RUSTFS_USE_SSL",
+    "RUSTFS_ACCESS_KEY",
+    "RUSTFS_SECRET_KEY",
+    "RUSTFS_BUCKET",
+    "RUSTFS_PUBLIC_URL",
     "TRUST_PROXY",
 ];
 
@@ -42,12 +43,12 @@ const PROD_FULL: &[(&str, &str)] = &[
     ("RESEND_FROM", "Tienda <no-reply@tienda.test>"),
     ("STORE_URL", "https://tienda.test"),
     ("ADMINISTRATIVE_PANEL_URL", "https://admin.tienda.test"),
-    ("MINIO_ENDPOINT", "minio.tienda.test"),
-    ("MINIO_PORT", "9000"),
-    ("MINIO_USE_SSL", "true"),
-    ("MINIO_ACCESS_KEY", "ak"),
-    ("MINIO_SECRET_KEY", "sk"),
-    ("MINIO_BUCKET", "images"),
+    ("RUSTFS_ENDPOINT", "rustfs.tienda.test"),
+    ("RUSTFS_PORT", "9000"),
+    ("RUSTFS_USE_SSL", "true"),
+    ("RUSTFS_ACCESS_KEY", "ak"),
+    ("RUSTFS_SECRET_KEY", "sk"),
+    ("RUSTFS_BUCKET", "images"),
 ];
 
 const PROD_REQUIRED: &[&str] = &[
@@ -55,10 +56,10 @@ const PROD_REQUIRED: &[&str] = &[
     "RESEND_FROM",
     "STORE_URL",
     "ADMINISTRATIVE_PANEL_URL",
-    "MINIO_ENDPOINT",
-    "MINIO_PORT",
-    "MINIO_ACCESS_KEY",
-    "MINIO_SECRET_KEY",
+    "RUSTFS_ENDPOINT",
+    "RUSTFS_PORT",
+    "RUSTFS_ACCESS_KEY",
+    "RUSTFS_SECRET_KEY",
 ];
 
 fn set_env(vars: &[(&str, &str)]) {
@@ -117,7 +118,7 @@ fn dev_with_only_required_vars_loads_with_defaults() {
     assert!(!config.is_production);
     assert_eq!(config.port, 3001);
     assert_eq!(config.jwt_expires_in, "7d");
-    assert_eq!(config.minio_bucket, "images");
+    assert_eq!(config.rustfs_bucket, "images");
     assert_eq!(config.trust_proxy, 0);
     assert_eq!(Path::new(&config.uploads_dir), Path::new("uploads"));
     assert!(config.allowed_origins.is_empty());
@@ -137,7 +138,7 @@ fn overrides_replace_defaults() {
         &[
             ("PORT", "8080"),
             ("JWT_EXPIRES_IN", "12h"),
-            ("MINIO_BUCKET", "archivos"),
+            ("RUSTFS_BUCKET", "archivos"),
             ("TRUST_PROXY", "2"),
             ("UPLOADS_DIR", "/data/uploads"),
         ],
@@ -145,7 +146,7 @@ fn overrides_replace_defaults() {
     let config = load(&vars).expect("config");
     assert_eq!(config.port, 8080);
     assert_eq!(config.jwt_expires_in, "12h");
-    assert_eq!(config.minio_bucket, "archivos");
+    assert_eq!(config.rustfs_bucket, "archivos");
     assert_eq!(config.trust_proxy, 2);
     assert_eq!(Path::new(&config.uploads_dir), Path::new("/data/uploads"));
 }
@@ -240,7 +241,7 @@ fn database_url_accepts_both_postgres_schemes(#[case] url: &'static str) {
 fn production_with_every_required_var_loads() {
     let config = load(PROD_FULL).expect("config");
     assert!(config.is_production);
-    assert_eq!(config.minio_bucket, "images");
+    assert_eq!(config.rustfs_bucket, "images");
     assert_eq!(config.port, 3001);
 }
 
@@ -249,10 +250,10 @@ fn production_with_every_required_var_loads() {
 #[case("RESEND_FROM")]
 #[case("STORE_URL")]
 #[case("ADMINISTRATIVE_PANEL_URL")]
-#[case("MINIO_ENDPOINT")]
-#[case("MINIO_PORT")]
-#[case("MINIO_ACCESS_KEY")]
-#[case("MINIO_SECRET_KEY")]
+#[case("RUSTFS_ENDPOINT")]
+#[case("RUSTFS_PORT")]
+#[case("RUSTFS_ACCESS_KEY")]
+#[case("RUSTFS_SECRET_KEY")]
 fn production_requires_each_business_var(#[case] missing: &str) {
     assert!(PROD_REQUIRED.contains(&missing));
     let error = load(&without(PROD_FULL, missing)).expect_err("debe fallar");
@@ -267,10 +268,10 @@ fn production_requires_each_business_var(#[case] missing: &str) {
 #[case("RESEND_FROM")]
 #[case("STORE_URL")]
 #[case("ADMINISTRATIVE_PANEL_URL")]
-#[case("MINIO_ENDPOINT")]
-#[case("MINIO_PORT")]
-#[case("MINIO_ACCESS_KEY")]
-#[case("MINIO_SECRET_KEY")]
+#[case("RUSTFS_ENDPOINT")]
+#[case("RUSTFS_PORT")]
+#[case("RUSTFS_ACCESS_KEY")]
+#[case("RUSTFS_SECRET_KEY")]
 fn outside_production_business_vars_are_optional(#[case] name: &str) {
     let vars = without(&without(PROD_FULL, "NODE_ENV"), name);
     let config = load(&vars).expect("config");
@@ -339,18 +340,21 @@ fn valid_app_tz_is_kept_and_default_applies_when_absent() {
 #[case("true", true)]
 #[case("false", false)]
 #[case("1", false)]
-fn minio_use_ssl_is_true_only_for_the_word_true(#[case] raw: &'static str, #[case] expected: bool) {
-    let vars = with(PROD_FULL, &[("MINIO_USE_SSL", raw)]);
-    assert_eq!(load(&vars).expect("config").minio_use_ssl, expected);
+fn rustfs_use_ssl_is_true_only_for_the_word_true(
+    #[case] raw: &'static str,
+    #[case] expected: bool,
+) {
+    let vars = with(PROD_FULL, &[("RUSTFS_USE_SSL", raw)]);
+    assert_eq!(load(&vars).expect("config").rustfs_use_ssl, expected);
 }
 
 #[test]
-fn production_minio_values_are_read() {
+fn production_rustfs_values_are_read() {
     let config = load(PROD_FULL).expect("config");
-    assert_eq!(config.minio_endpoint, "minio.tienda.test");
-    assert_eq!(config.minio_port, 9000);
-    assert_eq!(config.minio_access_key, "ak");
-    assert_eq!(config.minio_secret_key, "sk");
+    assert_eq!(config.rustfs_endpoint, "rustfs.tienda.test");
+    assert_eq!(config.rustfs_port, 9000);
+    assert_eq!(config.rustfs_access_key, "ak");
+    assert_eq!(config.rustfs_secret_key, "sk");
     assert_eq!(
         config.resend_from.as_deref(),
         Some("Tienda <no-reply@tienda.test>")
@@ -365,4 +369,20 @@ fn production_minio_values_are_read() {
 #[case("-1d", None)]
 fn parse_duration_accepts_ms_variants(#[case] input: &str, #[case] expected: Option<Duration>) {
     assert_eq!(parse_duration(input), expected, "entrada {input:?}");
+}
+
+#[rstest]
+#[case("http://localhost:9000", "http://localhost:9000")]
+#[case("http://localhost:9000/", "http://localhost:9000")]
+#[case("https://s3.tienda.test//", "https://s3.tienda.test")]
+fn rustfs_public_url_drops_trailing_slashes(#[case] raw: &'static str, #[case] expected: &str) {
+    let vars = with(DEV_MIN, &[("RUSTFS_PUBLIC_URL", raw)]);
+    let config = load(&vars).expect("config");
+    assert_eq!(config.rustfs_public_url.as_deref(), Some(expected));
+}
+
+#[test]
+fn rustfs_public_url_is_optional() {
+    let config = load(DEV_MIN).expect("config");
+    assert_eq!(config.rustfs_public_url, None);
 }
