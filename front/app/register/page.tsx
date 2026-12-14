@@ -13,11 +13,12 @@ import { useAuthStore } from "@/stores/auth.store";
 import { BrandLogo, Icon, type IconName } from "@/components/brand";
 import { useBusinessName } from "@/components/business-provider";
 import { cn } from "@/lib/utils";
+import { PasswordSchema } from "@/lib/schemas/password";
 
 const Schema = z.object({
   name: z.string().min(2, "Requerido"),
   email: z.string().email("Email inválido"),
-  password: z.string().min(8, "Mínimo 8 caracteres"),
+  password: PasswordSchema,
 });
 type Input = z.infer<typeof Schema>;
 
@@ -87,7 +88,7 @@ export default function RegisterPage() {
           >
             <Field label="Nombre" icon="user" placeholder="Tu nombre" error={errors.name?.message} {...register("name")} />
             <Field label="Email" icon="mail" type="email" placeholder="tu@email.com" error={errors.email?.message} {...register("email")} />
-            <Field label="Contraseña" icon="lock" type="password" placeholder="Mínimo 8 caracteres" error={errors.password?.message} {...register("password")} />
+            <Field label="Contraseña" icon="lock" type="password" placeholder="6+ caracteres, mayúscula, minúscula y número" error={errors.password?.message} {...register("password")} />
             <button
               type="submit"
               disabled={regMut.isPending}

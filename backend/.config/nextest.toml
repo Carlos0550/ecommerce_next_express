@@ -1,0 +1,20 @@
+[test-groups]
+db-creators = { max-threads = 4 }
+
+[profile.default]
+slow-timeout = { period = "5s", terminate-after = 1 }
+
+[[profile.default.overrides]]
+filter = "binary(base_migraciones) | binary(base_main) | binary(/e1_/) | binary(/e2_/) | binary(/e3_/) | binary(/e4_/) | binary(/e5_/) | binary(/e6_/) | binary(/e7_/)"
+test-group = "db-creators"
+
+[profile.ci]
+fail-fast = false
+slow-timeout = { period = "5s", terminate-after = 2 }
+
+[[profile.ci.overrides]]
+filter = "binary(base_migraciones) | binary(base_main) | binary(/e1_/) | binary(/e2_/) | binary(/e3_/) | binary(/e4_/) | binary(/e5_/) | binary(/e6_/) | binary(/e7_/)"
+test-group = "db-creators"
+
+[profile.ci.junit]
+path = "junit.xml"

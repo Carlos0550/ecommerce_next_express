@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Icon } from "@/components/brand";
@@ -30,6 +31,7 @@ export type BulkSubmitResult = {
 
 export function BulkProductForm() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [slots, setSlots] = useState<BulkSlot[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
@@ -141,10 +143,6 @@ export function BulkProductForm() {
     setTimeout(() => setSubmitting(false), 800);
 
     const total = ready.length;
-    // La duración de todo toast es 3s (global en providers.tsx). Sonner no
-    // aplica auto-cierre al tipo "loading" por diseño, así que lo forzamos:
-    // si la carga sigue en curso a los 3s, cerramos el toast; al terminar,
-    // el update por id lo vuelve a mostrar ya con el timer global de 3s.
     const toastId = toast.loading(`Subiendo ${total} producto(s) en segundo plano…`, {
       description: "Podés seguir trabajando. Te avisamos cuando termine.",
     });
@@ -158,6 +156,10 @@ export function BulkProductForm() {
           form,
           { headers: { "Content-Type": "multipart/form-data" } },
         );
+
+        if (data.created > 0) {
+          void queryClient.invalidateQueries({ queryKey: ["products"] });
+        }
 
         if (data.failed === 0) {
           toast.success(`${data.created} producto(s) creado(s)`, {
@@ -190,8 +192,6 @@ export function BulkProductForm() {
           description: "La carga se canceló.",
         });
       } finally {
-        // Si la carga ya terminó, anulamos el dismiss programado: el toast
-        // de resultado debe vivir sus 3 segundos completos desde que aparece.
         clearTimeout(loadingTimer);
       }
     })();

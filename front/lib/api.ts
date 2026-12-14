@@ -1,6 +1,7 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { useAuthStore } from "@/stores/auth.store";
 import { translateError } from "@/lib/error-messages";
+import { afectaTienda, programarRevalidacionTienda } from "@/lib/shop/revalidate";
 
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
@@ -21,7 +22,12 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 });
 
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    if (typeof window !== "undefined" && afectaTienda(res.config.method, res.config.url)) {
+      programarRevalidacionTienda();
+    }
+    return res;
+  },
   (error: AxiosError) => {
     if (typeof window === "undefined") return Promise.reject(error);
     const status = error.response?.status;

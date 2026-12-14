@@ -2,13 +2,12 @@ import { z } from "zod";
 
 export const ProductFormSchema = z.object({
   title: z.string().min(1, "Requerido"),
-  description: z.string().optional(),
   price: z
-    .union([z.string(), z.number()])
+    .union([z.string(), z.number()], { error: "Precio inválido" })
     .transform((v) => Number(v))
     .refine((v) => Number.isFinite(v) && v >= 0, "Precio inválido"),
   stock: z
-    .union([z.string(), z.number()])
+    .union([z.string(), z.number()], { error: "Stock inválido" })
     .transform((v) => Number(v))
     .refine(
       (v) => Number.isFinite(v) && Number.isInteger(v) && v >= 0,

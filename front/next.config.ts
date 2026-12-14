@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import path from "node:path";
+import { remotePatternsFromHosts } from "./lib/next/remote-patterns";
 
 const nextConfig: NextConfig = {
   turbopack: {
@@ -16,8 +17,12 @@ const nextConfig: NextConfig = {
       { protocol: "http", hostname: "**.sslip.io", port: "9010", pathname: "/images/**" },
       { protocol: "https", hostname: "**.sslip.io", port: "9010", pathname: "/images/**" },
       { protocol: "https", hostname: "s3.cinnamon-makeup.com", pathname: "/images/**" },
+      ...remotePatternsFromHosts(process.env.IMAGES_REMOTE_HOSTS),
     ],
     dangerouslyAllowLocalIP: true,
+    // En Docker de desarrollo el front no llega a http://localhost:9000 (RustFS),
+    // así que el navegador pide las imágenes directo en vez del optimizador.
+    unoptimized: process.env.IMAGES_UNOPTIMIZED === "true",
     qualities: [75, 90],
   },
   output: "standalone",

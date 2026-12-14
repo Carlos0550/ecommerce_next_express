@@ -1,55 +1,46 @@
-FROM node:20-alpine AS deps
+FROM rust:1-slim-bookworm AS builder
 WORKDIR /app
 
-ARG DIRECT_URL=postgresql://cinnamon:cinnamon_dev_password@postgres:5432/cinnamon
-ENV DIRECT_URL=$DIRECT_URL
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends build-essential pkg-config && \
+    rm -rf /var/lib/apt/lists/*
 
-COPY package*.json ./
-COPY prisma ./prisma/
+COPY Cargo.toml Cargo.lock ./
+RUN mkdir src && \
+    echo "fn main() {}" > src/main.rs && \
+    touch src/lib.rs && \
+    cargo build --release && \
+    rm -rf src
 
-RUN npm ci --legacy-peer-deps --ignore-scripts && npx prisma generate
-
-FROM node:20-alpine AS builder
-WORKDIR /app
-
-COPY --from=deps /app/node_modules ./node_modules
-COPY --from=deps /app/package*.json ./
-COPY --from=deps /app/prisma ./prisma
-
-COPY tsconfig.json ./
-COPY prisma.config.ts ./
+COPY migrations ./migrations
 COPY src ./src
-COPY scripts ./scripts
+COPY templates ./templates
+RUN touch src/main.rs src/lib.rs && cargo build --release
 
-RUN npm run build
-
-FROM node:20-alpine AS runner
+FROM debian:bookworm-slim AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=3000
 
-RUN apk add --no-cache postgresql-client tini && \
-    addgroup -S app -g 1001 && \
-    adduser -S app -u 1001 -G app
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates tini && \
+    rm -rf /var/lib/apt/lists/* && \
+    groupadd --system --gid 1001 app && \
+    useradd --system --uid 1001 --gid app --no-create-home app
 
-COPY --from=builder --chown=app:app /app/package*.json ./
-COPY --from=builder --chown=app:app /app/node_modules ./node_modules
-COPY --from=builder --chown=app:app /app/dist ./dist
-COPY --from=builder --chown=app:app /app/prisma ./prisma
-COPY --from=builder --chown=app:app /app/prisma.config.ts ./
-COPY --from=builder --chown=app:app /app/scripts/docker-entrypoint.sh ./docker-entrypoint.sh
+COPY --from=builder --chown=app:app /app/target/release/cinnamon-api ./cinnamon-api
+COPY --chown=app:app templates ./templates
 
 RUN mkdir -p /app/uploads /app/uploads/storage /app/logs && \
-    chown -R app:app /app && \
-    chmod +x ./docker-entrypoint.sh
+    chown -R app:app /app
 
 USER app
 
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD node -e "require('net').connect(3000,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"
+  CMD ["/app/cinnamon-api", "healthcheck"]
 
-ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["./docker-entrypoint.sh"]
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["/app/cinnamon-api"]

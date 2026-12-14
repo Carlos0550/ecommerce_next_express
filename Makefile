@@ -1,4 +1,4 @@
-.PHONY: help up up-build down logs logs-backend logs-frontend logs-db logs-redis logs-minio ps restart build clean clean-all migrate migrate-create seed shell-backend shell-frontend shell-db shell-redis shell-minio minio-ls stop
+.PHONY: help up up-build down stop restart logs clean clean-all
 
 COMPOSE := docker compose
 
@@ -9,28 +9,23 @@ help: ## Mostrar esta ayuda
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 	@echo ""
 
-up: ## Levantar el stack de desarrollo (con hot reload)
+up: ## Levantar TODO: front, back, Postgres, Redis y RustFS (hot reload)
 	@echo "🚀 Levantando stack de desarrollo..."
-	NODE_ENV=development \
-	BACKEND_DOCKERFILE=Dockerfile.dev \
-	FRONTEND_DOCKERFILE=Dockerfile.dev \
-		$(COMPOSE) up -d
+	$(COMPOSE) up -d --wait
 	@echo ""
 	@echo "✅ Stack levantado. URLs:"
-	@echo "   Frontend: http://localhost:3001"
-	@echo "   Backend:  http://localhost:3000"
-	@echo "   Postgres: localhost:5433"
-	@echo "   Redis:    localhost:6380"
-	@echo "   MinIO:    http://localhost:9002 (consola 9003)"
+	@echo "   Frontend:        http://localhost:3001"
+	@echo "   Backend:         http://localhost:3000"
+	@echo "   RustFS (S3):     http://localhost:9000"
+	@echo "   RustFS consola:  http://localhost:9001  (rustfsadmin / rustfsadmin)"
+	@echo "   Postgres:        postgres://cinnamon:cinnamon@localhost:5440/cinnamon"
+	@echo "   Redis:           redis://localhost:6379"
 	@echo ""
 	@echo "   Ejecuta 'make logs' para ver los logs en vivo"
 
-up-build: ## Levantar el stack reconstruyendo imágenes
+up-build: ## Levantar TODO reconstruyendo imágenes
 	@echo "🔨 Levantando stack (rebuild)..."
-	NODE_ENV=development \
-	BACKEND_DOCKERFILE=Dockerfile.dev \
-	FRONTEND_DOCKERFILE=Dockerfile.dev \
-		$(COMPOSE) up -d --build
+	$(COMPOSE) up -d --build --wait
 
 down: ## Detener el stack (conserva volúmenes)
 	@echo "🛑 Deteniendo stack..."
@@ -51,7 +46,7 @@ clean: ## Detener y remover contenedores y red (conserva volúmenes)
 	@echo "✅ Contenedores y red eliminados (volúmenes conservados)"
 
 clean-all: ## ⚠️  Limpiar TODO: contenedores, redes, imágenes y volúmenes
-	@echo "⚠️  Esto eliminará también los volúmenes (datos de DB, redis, minio y uploads)."
+	@echo "⚠️  Esto eliminará también los volúmenes (Postgres, Redis, RustFS, uploads, logs y caché de compilación del backend)."
 	@echo "   Presiona Ctrl-C para abortar en 5s..."
 	@sleep 5
 	@echo "🧹 Limpiando todo..."

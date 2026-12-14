@@ -1,0 +1,54 @@
+[package]
+name = "cinnamon-api"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "cinnamon_api"
+path = "src/lib.rs"
+
+[[bin]]
+name = "cinnamon-api"
+path = "src/main.rs"
+
+[dependencies]
+async-trait = "0.1"
+axum = { version = "0.8.9", features = ["multipart"] }
+base64 = "0.23.1"
+bcrypt = "0.19.3"
+cuid = { version = "2.0.4", default-features = false, features = ["v1"] }
+dotenvy = "0.15.7"
+http-body-util = "0.1"
+infer = "0.22.0"
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
+phonenumber = "0.3"
+rand = "0.10.5"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls-no-provider"] }
+rust_decimal = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rusty-s3 = { version = "0.12.0", default-features = false, features = ["rustcrypto"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+serde_path_to_error = "0.1.20"
+sha2 = "0.11.3"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "migrate", "macros", "json"] }
+thiserror = "2"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "signal", "fs", "net", "time", "io-util"] }
+tokio-util = { version = "0.7", features = ["io"] }
+tracing = "0.1"
+tracing-appender = "0.2.5"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt", "json", "ansi", "std", "registry", "tracing-log"] }
+utoipa = "6.0.0"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+rstest = "0.29.1"
+tempfile = "3.27.0"
+tower = { version = "0.5", features = ["util"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

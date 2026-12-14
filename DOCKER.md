@@ -1,6 +1,6 @@
 # Cinnamon - Docker + Makefile
 
-Stack completo con **Postgres**, **Redis**, **MinIO**, **Backend (Node/Express/Prisma)** y **Frontend (Next.js)**.
+Stack de desarrollo completo con un solo comando: **Frontend (Next.js)**, **Backend (Rust: Axum + SQLx)**, **PostgreSQL 18**, **Redis** y **RustFS** (almacenamiento S3). Sin perfiles ni `.env` previos.
 
 ## Requisitos
 
@@ -16,86 +16,58 @@ make logs                   # ver logs
 make down                   # detener
 ```
 
-**No hay `.env` raíz**: cada app tiene el suyo (`backend/.env` y `front/.env`) y el compose usa `env_file` para leerlos. Los puertos y URLs públicas usan los defaults de `docker-compose.yml`; si necesitás sobrescribir alguno (p. ej. un puerto ocupado), creá un `.env` opcional en la raíz: Compose lo lee automáticamente solo si existe.
+**No hace falta ningún `.env`**: el compose trae la configuración de desarrollo (Postgres, Redis y RustFS apuntan a los contenedores). `backend/.env` y `front/.env` son opcionales y se leen si existen, por ejemplo para `RESEND_API_KEY`; lo que el compose define explícitamente (base, Redis, storage) tiene prioridad. Las variables del backend están en `backend/README.md`. Para cambiar puertos o credenciales, un `.env` opcional en la raíz (`BACKEND_PORT`, `FRONTEND_PORT`, `POSTGRES_PORT`, `REDIS_PORT`, `RUSTFS_API_PORT`, `RUSTFS_CONSOLE_PORT`, `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY`, `JWT_SECRET`).
 
-Servicios disponibles (puertos por defecto en `docker-compose.yml`):
+| Servicio         | URL / conexión                                         |
+|------------------|--------------------------------------------------------|
+| Frontend         | http://localhost:3001                                  |
+| Backend          | http://localhost:3000                                  |
+| RustFS (S3)      | http://localhost:9000                                  |
+| RustFS consola   | http://localhost:9001 (`rustfsadmin` / `rustfsadmin`)  |
+| PostgreSQL       | `postgres://cinnamon:cinnamon@localhost:5440/cinnamon` |
+| Redis            | `redis://localhost:6379`                               |
 
-| Servicio       | URL                                    |
-|----------------|----------------------------------------|
-| Frontend       | http://localhost:3001                  |
-| Backend        | http://localhost:3000                  |
-| Postgres       | localhost:5433                         |
-| Redis          | localhost:6380                         |
-| MinIO API      | http://localhost:9002                  |
-| MinIO Console  | http://localhost:9003                  |
+El backend crea el bucket `images` (lectura pública) en la primera subida. Las URLs de las imágenes salen como `http://localhost:9000/images/...` (`RUSTFS_PUBLIC_URL`), porque el navegador no resuelve el host interno `rustfs`.
 
 ## Comandos
 
-| Comando                  | Acción                                              |
-|--------------------------|-----------------------------------------------------|
-| `make up`                | Levanta stack de **desarrollo** (hot reload)        |
-| `make up-build`          | Reconstruye imágenes y levanta en dev               |
-| `make build`             | Build de imágenes de **producción**                 |
-| `make down`              | Detiene y elimina contenedores (conserva volúmenes) |
-| `make stop`              | Solo detiene servicios                              |
-| `make restart`           | Reinicia todos los servicios                        |
-| `make ps`                | Estado de los servicios                             |
-| `make logs`              | Logs en vivo de todos los servicios                 |
-| `make logs-backend`      | Logs solo del backend                               |
-| `make logs-frontend`     | Logs solo del frontend                              |
-| `make logs-db`           | Logs solo de postgres                               |
-| `make logs-redis`        | Logs solo de redis                                  |
-| `make logs-minio`        | Logs solo de minio                                  |
-| `make shell-minio`       | Shell dentro de minio                               |
-| `make minio-ls`          | Listar objetos del bucket                           |
-| `make migrate`           | Aplica migraciones Prisma (`migrate deploy`)        |
-| `make migrate-create`    | Crea nueva migración (`NAME=foo`)                   |
-| `make migrate-reset`     | ⚠️ Resetea la base de datos (borra datos)           |
-| `make migrate-status`    | Estado de migraciones                               |
-| `make prisma-generate`   | Regenera el cliente Prisma                          |
-| `make seed`              | Ejecuta todos los seeds                             |
-| `make shell-backend`     | Shell dentro del contenedor backend                 |
-| `make shell-frontend`    | Shell dentro del contenedor frontend                |
-| `make shell-db`          | `psql` dentro de postgres                           |
-| `make shell-redis`       | `redis-cli` dentro de redis                         |
-| `make clean`             | Limpia contenedores y red (conserva volúmenes)      |
-| `make clean-all`         | ⚠️ Limpia TODO: contenedores, imágenes y volúmenes  |
+| Comando          | Acción                                              |
+|------------------|-----------------------------------------------------|
+| `make up`        | Levanta el stack de **desarrollo** (hot reload)     |
+| `make up-build`  | Reconstruye imágenes y levanta en dev               |
+| `make down`      | Detiene y elimina contenedores (conserva volúmenes) |
+| `make stop`      | Solo detiene servicios                              |
+| `make restart`   | Reinicia todos los servicios                        |
+| `make logs`      | Logs en vivo de todos los servicios                 |
+| `make clean`     | Limpia contenedores y red (conserva volúmenes)      |
+| `make clean-all` | ⚠️ Limpia TODO: contenedores, imágenes y volúmenes  |
 
-## Modos de ejecución
+## Desarrollo
 
-### Desarrollo (default con `make up`)
+- Backend: `backend/Dockerfile.dev` con **cargo-watch**: recompila y reinicia al cambiar `src/`, `migrations/` o `templates/`, que se montan en el contenedor. Si cambiás `Cargo.toml` o `Cargo.lock`, reiniciá el servicio (`make restart`).
+- Frontend: `front/Dockerfile.dev` con el **dev server de Next.js**: sincroniza `app/`, `components/`, `lib/`, `stores/`, `public/` y la configuración, con polling para detectar cambios.
 
-- Backend: usa `backend/Dockerfile.dev` → **ts-node-dev con hot reload**
-  - Sincroniza `./backend/src` con el contenedor
-  - Aplica migraciones automáticamente al arrancar
-- Frontend: usa `front/Dockerfile.dev` → **Next.js dev server**
-  - Sincroniza `app/`, `components/`, `lib/`, `stores/`, `public/`, `next.config.ts`
-  - Usa polling para detectar cambios en archivos (CHOKIDAR/WATCHPACK)
+## Producción
 
-### Producción
+Las imágenes de producción salen de `backend/Dockerfile` (binario `cinnamon-api` sobre Debian slim, healthcheck con `cinnamon-api healthcheck`) y `front/Dockerfile` (Next standalone). Cómo se despliegan está en `NORTHFLANK.md`.
+
+## Migraciones
+
+Son de **SQLx** y viven en `backend/migrations/`. Se aplican **solas al arrancar el backend**. Si la base viene del backend Node (tiene `_prisma_migrations`), la `0001_baseline.sql` se marca como aplicada sin ejecutarse, porque el esquema ya está.
+
+Para crear una nueva, agregá `backend/migrations/NNNN_descripcion.sql` con el número siguiente.
+
+## Tests
+
+El backend se testea contra la base `cinnamon_test` del mismo contenedor de Postgres, que se crea sola la primera vez que se inicializa el volumen (`docker/postgres/01-test-db.sql`). Con el stack arriba (`make up`):
 
 ```bash
-make build           # construye imágenes de prod
-NODE_ENV=production make up
+cd backend && cargo nextest run     # usa postgres://cinnamon:cinnamon@127.0.0.1:5440/cinnamon_test (backend/.cargo/config.toml)
 ```
 
-Las imágenes usan `Dockerfile` (multi-stage build) y sirven el JS ya compilado.
+Si el volumen de Postgres ya existía antes de este cambio, creá la base una vez con `docker compose exec postgres psql -U cinnamon -c "CREATE DATABASE cinnamon_test"`.
 
-## Migraciones Prisma
-
-Las migraciones corren **automáticamente** cuando arranca el backend (entrypoint).
-
-Para correrlas manualmente contra el contenedor:
-
-```bash
-make migrate
-```
-
-Si querés crear una nueva migración tras modificar `schema.prisma`:
-
-```bash
-make migrate-create NAME=add_campo_x
-```
+El frontend usa Vitest: `cd front && npm test`. La suite completa corre en GitHub Actions (`.github/workflows/hd-tests.yml`) en cada PR a `dev` y `main`.
 
 ## Estructura
 
@@ -103,33 +75,26 @@ make migrate-create NAME=add_campo_x
 .
 ├── Makefile
 ├── docker-compose.yml
+├── NORTHFLANK.md
+├── docker/postgres/       # init de Postgres (base de tests)
 ├── backend/
-│   ├── .env               # variables de la app backend
+│   ├── .env               # variables del backend
 │   ├── Dockerfile         # producción (multi-stage)
-│   ├── Dockerfile.dev     # desarrollo (hot reload)
-│   └── scripts/
-│       ├── docker-entrypoint.sh
-│       └── docker-entrypoint.dev.sh
+│   ├── Dockerfile.dev     # desarrollo (cargo-watch)
+│   ├── migrations/        # SQLx
+│   └── templates/         # mails
 └── front/
-    ├── .env               # variables de la app frontend
-    ├── Dockerfile         # producción (multi-stage)
+    ├── .env               # variables del frontend
+    ├── Dockerfile         # producción (standalone)
     └── Dockerfile.dev     # desarrollo (hot reload)
 ```
 
 ## Volúmenes nombrados
 
-- `postgres_data` — datos de Postgres
-- `redis_data` — datos de Redis (AOF)
-- `minio_data` — objetos de MinIO
+- `postgres_data`, `redis_data` — datos de Postgres y Redis
+- `rustfs_data` — objetos de RustFS
 - `backend_uploads` — uploads locales
 - `backend_logs` — logs rotados
+- `backend_target`, `backend_cargo` — caché de compilación de Rust
 
 Para destruir todos los volúmenes: `make clean-all`.
-
-## MinIO
-
-Al arrancar el stack, un job `minio-init` (imagen `minio/mc`) crea automáticamente el bucket configurado en `MINIO_BUCKET` y le aplica política de **lectura anónima** (para que las imágenes sean accesibles públicamente vía `MINIO_ENDPOINT:9000/<bucket>/<objeto>`).
-
-- **API S3**: `http://localhost:9002`
-- **Consola web**: `http://localhost:9003` (login con `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD`)
-- **Credenciales de aplicación**: `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` en `backend/.env` (pueden coincidir con root o ser otras)

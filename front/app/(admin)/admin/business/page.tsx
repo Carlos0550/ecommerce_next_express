@@ -11,7 +11,6 @@ import { IdentidadSection } from "./_sections/identidad-section";
 import { AparienciaSection } from "./_sections/apariencia-section";
 import { PagosSection } from "./_sections/pagos-section";
 import { FaqSection } from "./_sections/faq-section";
-import { WhatsappSection } from "./_sections/whatsapp-section";
 import { CuentasCorrientesSection } from "./_sections/cuentas-corrientes-section";
 import { DEFAULT_BANNER } from "@/components/admin/banner-editor";
 import type { Business } from "@/lib/types";
@@ -40,11 +39,17 @@ export default function AdminBusinessPage() {
   const [initial, setInitial] = useState<Business | null>(null);
 
   useEffect(() => {
-    if (businessQ.data) {
+    // data === null: el negocio aún no existe (404); se arma un formulario
+    // vacío y el primer guardado lo crea con POST.
+    if (businessQ.data !== undefined) {
+      const base: Business = businessQ.data ?? ({
+        name: "",
+        email: "",
+      } as Business);
       const normalized: Business = {
-        ...businessQ.data,
-        bankData: businessQ.data.bankData ?? [],
-        banner_config: businessQ.data.banner_config ?? DEFAULT_BANNER,
+        ...base,
+        bankData: base.bankData ?? [],
+        banner_config: base.banner_config ?? DEFAULT_BANNER,
       };
       // eslint-disable-next-line react-hooks/set-state-in-effect -- sync server state to local form
       setForm(normalized);
@@ -89,7 +94,7 @@ export default function AdminBusinessPage() {
   return (
     <AdminShell
       title="Negocio"
-      subtitle="Datos públicos, imágenes, paleta, pagos, WhatsApp y FAQ"
+      subtitle="Datos públicos, imágenes, paleta, pagos y FAQ"
     >
       {businessQ.isLoading || !form || !initial ? (
         <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-10 text-center text-sm text-[var(--color-text-dim)]">
@@ -109,7 +114,6 @@ export default function AdminBusinessPage() {
             <DirtyTab value="apariencia" label="Apariencia" dirty={dirtyFlags.apariencia} />
             <DirtyTab value="pagos" label="Pagos" dirty={dirtyFlags.pagos} />
             <DirtyTab value="cc" label="Cuentas corrientes" dirty={dirtyFlags.cc} />
-            <DirtyTab value="whatsapp" label="WhatsApp" dirty={false} />
             <DirtyTab value="faq" label="FAQ" dirty={false} />
           </TabsList>
 
@@ -155,10 +159,6 @@ export default function AdminBusinessPage() {
               saving={saving}
               setSaving={setSaving}
             />
-          </TabsContent>
-
-          <TabsContent value="whatsapp" className="mt-4 outline-none">
-            <WhatsappSection />
           </TabsContent>
 
           <TabsContent value="faq" className="mt-4 outline-none">
