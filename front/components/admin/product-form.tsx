@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, storageUrl } from "@/lib/api";
 import {
   ProductFormSchema,
@@ -49,6 +50,7 @@ export function ProductForm({
   onSuccessRedirect?: string;
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const isEdit = mode === "edit";
 
   const initFromProduct = product
@@ -159,6 +161,10 @@ export function ProductForm({
       }
       if (initialDraft?.tempId) {
         await api.delete(`/products/draft/${initialDraft.tempId}`).catch(() => undefined);
+      }
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
+      if (isEdit && product) {
+        void queryClient.invalidateQueries({ queryKey: ["product", product.id] });
       }
       router.push(onSuccessRedirect);
       router.refresh();
