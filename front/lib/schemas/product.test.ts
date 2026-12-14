@@ -14,13 +14,11 @@ describe("ProductFormSchema", () => {
   it("conserva los campos opcionales cuando vienen", () => {
     const r = parsear(ProductFormSchema, {
       ...base,
-      description: "d",
       category_id: "c1",
       sku: "S-1",
     });
     expect(r.data).toEqual({
       title: "Labial",
-      description: "d",
       price: 10,
       stock: 3,
       category_id: "c1",
@@ -127,8 +125,13 @@ describe("ProductFormSchema", () => {
     expect(r.fallas).toHaveLength(3);
   });
 
+  it("descarta la descripción, que ya no existe en la API", () => {
+    const r = parsear(ProductFormSchema, { ...base, description: "vieja" });
+    expect(r.ok).toBe(true);
+    expect(r.data).not.toHaveProperty("description");
+  });
+
   it.each([
-    ["description", 5],
     ["category_id", 5],
     ["sku", {}],
   ])("rechaza %s con un tipo que no es string", (campo, valor) => {

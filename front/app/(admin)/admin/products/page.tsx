@@ -954,16 +954,6 @@ export default function AdminProductsPage() {
                     />
                   )}
                 </div>
-                {viewTarget.description && (
-                  <div>
-                    <div className="mb-1 text-[10px] font-semibold uppercase tracking-[1px] text-[var(--color-text-dim)]">
-                      Descripción
-                    </div>
-                    <div className="whitespace-pre-wrap text-[13px] text-[var(--color-text)]">
-                      {viewTarget.description}
-                    </div>
-                  </div>
-                )}
               </div>
             );
           })()}

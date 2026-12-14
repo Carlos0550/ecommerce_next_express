@@ -1,23 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import ReactMarkdown from "react-markdown";
 import { ProductImg, Icon } from "@/components/brand";
 import { AddToCart } from "@/components/shop/add-to-cart";
-import { fetchPublicProduct } from "@/lib/shop/server";
+import { fetchBusiness, fetchPublicProduct } from "@/lib/shop/server";
+import { productMetaDescription } from "@/lib/shop/product-meta";
 import { formatARS } from "@/lib/utils";
 
 export const revalidate = 60;
 
 type Params = { slug: string };
-
-function normalizeMarkdown(raw: string): string {
-  let text = raw.replace(/\r\n/g, "\n");
-  text = text.replace(/\s+-\s+/g, "\n- ");
-  text = text.replace(/(\*\*[^*]+:\*\*)\s*/g, "\n\n$1\n");
-  text = text.replace(/\n{3,}/g, "\n\n");
-  return text.trim();
-}
 
 export async function generateMetadata({
   params,
@@ -25,14 +17,22 @@ export async function generateMetadata({
   params: Promise<Params>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = await fetchPublicProduct(slug);
+  const [product, business] = await Promise.all([
+    fetchPublicProduct(slug),
+    fetchBusiness(),
+  ]);
   if (!product) return { title: "Producto" };
+  const description = productMetaDescription(
+    product.title,
+    product.price,
+    business?.name
+  );
   return {
     title: product.title,
-    description: product.description?.slice(0, 160) ?? undefined,
+    description,
     openGraph: {
       title: product.title,
-      description: product.description?.slice(0, 160),
+      description,
       images: product.images?.[0]?.url ? [product.images[0].url] : undefined,
     },
   };
@@ -93,48 +93,6 @@ export default async function ProductPage({
         <div className="mt-5 font-grotesk text-[28px] font-semibold md:text-[32px]">
           {formatARS(Number(product.price))}
         </div>
-        {product.description && (
-          <div className="prose-product mt-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-4 text-[13px] leading-relaxed text-[var(--color-text-dim)]">
-            <ReactMarkdown
-              components={{
-                p: ({ children }) => (
-                  <p className="mb-3 last:mb-0">{children}</p>
-                ),
-                strong: ({ children }) => (
-                  <strong className="font-semibold text-[var(--color-text)]">
-                    {children}
-                  </strong>
-                ),
-                ul: ({ children }) => (
-                  <ul className="my-3 list-disc space-y-1 pl-5">{children}</ul>
-                ),
-                ol: ({ children }) => (
-                  <ol className="my-3 list-decimal space-y-1 pl-5">
-                    {children}
-                  </ol>
-                ),
-                li: ({ children }) => <li>{children}</li>,
-                h1: ({ children }) => (
-                  <h3 className="mb-2 mt-3 font-grotesk text-[15px] font-semibold text-[var(--color-text)]">
-                    {children}
-                  </h3>
-                ),
-                h2: ({ children }) => (
-                  <h3 className="mb-2 mt-3 font-grotesk text-[15px] font-semibold text-[var(--color-text)]">
-                    {children}
-                  </h3>
-                ),
-                h3: ({ children }) => (
-                  <h3 className="mb-2 mt-3 font-grotesk text-[14px] font-semibold text-[var(--color-text)]">
-                    {children}
-                  </h3>
-                ),
-              }}
-            >
-              {normalizeMarkdown(product.description)}
-            </ReactMarkdown>
-          </div>
-        )}
         <AddToCart product={product} />
       </div>
     </article>
