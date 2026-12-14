@@ -21,6 +21,13 @@ impl Realm {
         }
     }
 
+    fn account(self) -> &'static str {
+        match self {
+            Realm::Admin => "admin",
+            Realm::Shop => "cliente",
+        }
+    }
+
     fn base_url(self, state: &AppState) -> Option<String> {
         let url = match self {
             Realm::Admin => state.config.administrative_panel_url.as_deref(),
@@ -70,7 +77,7 @@ pub async fn request(state: &AppState, realm: Realm, email: &str) -> Result<(), 
     .await?;
     tx.commit().await?;
 
-    let link = format!("{base}/recuperar?token={token}");
+    let link = format!("{base}/recuperar?token={token}&cuenta={}", realm.account());
     let email = Email {
         to: vec![user_email],
         subject: "Recuperación de contraseña".to_string(),

@@ -2,7 +2,6 @@ import { z } from "zod";
 
 export const ProductFormSchema = z.object({
   title: z.string().min(1, "Requerido"),
-  description: z.string().optional(),
   price: z
     .union([z.string(), z.number()], { error: "Precio inválido" })
     .transform((v) => Number(v))

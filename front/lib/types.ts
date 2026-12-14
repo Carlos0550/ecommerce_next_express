@@ -40,7 +40,6 @@ export interface Category {
 export interface Product {
   id: number;
   title: string;
-  description?: string | null;
   price: string | number;
   stock: number;
   category_id: number;

@@ -12,6 +12,7 @@ struct Side {
     login: &'static str,
     role: &'static str,
     base: &'static str,
+    cuenta: &'static str,
 }
 
 const SHOP: Side = Side {
@@ -21,6 +22,7 @@ const SHOP: Side = Side {
     login: "/api/shop/login",
     role: "CUSTOMER",
     base: "http://localhost:3001",
+    cuenta: "cliente",
 };
 
 const ADMIN: Side = Side {
@@ -30,6 +32,7 @@ const ADMIN: Side = Side {
     login: "/api/admin/login",
     role: "ADMIN",
     base: "http://localhost:3000",
+    cuenta: "admin",
 };
 
 const SIDES: [&Side; 2] = [&SHOP, &ADMIN];
@@ -158,8 +161,8 @@ async fn reset_request_mails_the_link_and_does_not_touch_the_password(pool: PgPo
         assert_eq!(
             mail_text(&mail),
             format!(
-                "Para elegir una contraseña nueva entrá a {}/recuperar?token={token}. El link vence en 5 minutos y sirve una sola vez. Si no pediste el cambio, ignorá este mensaje.",
-                side.base
+                "Para elegir una contraseña nueva entrá a {}/recuperar?token={token}&cuenta={}. El link vence en 5 minutos y sirve una sola vez. Si no pediste el cambio, ignorá este mensaje.",
+                side.base, side.cuenta
             ),
             "{}",
             side.name

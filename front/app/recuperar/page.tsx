@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { use, useState } from "react";
 import Link from "next/link";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -11,14 +11,30 @@ import { api, unwrapError } from "@/lib/api";
 import { BrandLogo, Icon } from "@/components/brand";
 import { useBusinessName } from "@/components/business-provider";
 import { cn } from "@/lib/utils";
+import { ResetConfirmForm } from "@/components/auth/reset-confirm-form";
 
 const Schema = z.object({ email: z.string().email("Email inválido") });
 type Input = z.infer<typeof Schema>;
 
 type Account = "customer" | "admin";
 
-export default function RecuperarPage() {
-  const [account, setAccount] = useState<Account>("customer");
+type Search = { token?: string | string[]; cuenta?: string | string[] };
+
+function first(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+export default function RecuperarPage({
+  searchParams,
+}: {
+  searchParams: Promise<Search>;
+}) {
+  const search = use(searchParams);
+  const token = first(search.token);
+  const cuenta = first(search.cuenta);
+  const [account, setAccount] = useState<Account>(
+    cuenta === "admin" ? "admin" : "customer"
+  );
   const [sent, setSent] = useState(false);
   const businessName = useBusinessName();
 
@@ -65,7 +81,9 @@ export default function RecuperarPage() {
         </div>
 
         <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-8 shadow-sm">
-          {!sent ? (
+          {token ? (
+            <ResetConfirmForm token={token} cuenta={cuenta} />
+          ) : !sent ? (
             <>
               <div className="text-[11px] font-semibold uppercase tracking-[1.5px] text-[var(--color-text-dim)]">
                 Recuperar acceso
@@ -74,8 +92,8 @@ export default function RecuperarPage() {
                 ¿Olvidaste tu contraseña?
               </h1>
               <p className="mb-6 text-[13px] leading-relaxed text-[var(--color-text-dim)]">
-                Ingresá tu email y te enviaremos una contraseña temporal para
-                que puedas volver a entrar.
+                Ingresá tu email y te enviaremos un link para elegir una
+                contraseña nueva. Vence en 5 minutos.
               </p>
 
               <div className="mb-5 inline-flex rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg-input)] p-1">
@@ -171,8 +189,8 @@ export default function RecuperarPage() {
               </h2>
               <p className="mt-2 text-[13px] leading-relaxed text-[var(--color-text-dim)]">
                 Si <strong>{getValues("email")}</strong> está registrado, vas a
-                recibir una contraseña temporal en los próximos minutos. Revisá
-                también el spam.
+                recibir un link para elegir una contraseña nueva. Vence en 5
+                minutos. Revisá también el spam.
               </p>
               <Link
                 href={account === "admin" ? "/admin/login" : "/login"}

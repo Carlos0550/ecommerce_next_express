@@ -15,7 +15,6 @@ import { Icon } from "@/components/brand";
 export type ProductDraftSeed = {
   tempId: string;
   title: string;
-  description?: string;
   price: string | number;
   stock: string | number;
   category_id?: string;
@@ -55,7 +54,6 @@ export function ProductForm({
   const initFromProduct = product
     ? {
         title: product.title ?? "",
-        description: product.description ?? "",
         price: product.price != null ? String(product.price) : "",
         stock: product.stock != null ? String(product.stock) : "",
         category_id: product.category_id ? String(product.category_id) : "",
@@ -63,7 +61,6 @@ export function ProductForm({
       }
     : {
         title: "",
-        description: "",
         price: "",
         stock: "",
         category_id: "",
@@ -73,7 +70,6 @@ export function ProductForm({
   const initFromDraft = initialDraft
     ? {
         title: initialDraft.title ?? "",
-        description: initialDraft.description ?? "",
         price: initialDraft.price != null ? String(initialDraft.price) : "",
         stock: initialDraft.stock != null ? String(initialDraft.stock) : "",
         category_id: initialDraft.category_id ?? "",
@@ -137,7 +133,6 @@ export function ProductForm({
 
     const form = new FormData();
     form.append("title", String(values.title));
-    form.append("description", values.description ?? "");
     form.append("price", String(values.price));
     form.append("stock", String(values.stock));
     if (values.category_id) form.append("category_id", values.category_id);
@@ -351,15 +346,6 @@ export function ProductForm({
             />
           </Field>
         </div>
-
-        <Field label="Descripción" hint="Opcional. Si la dejás vacía, la IA la genera.">
-          <textarea
-            {...register("description")}
-            rows={4}
-            className={inputCls + " resize-none py-2.5"}
-            placeholder="Una breve descripción del producto…"
-          />
-        </Field>
       </div>
 
       <div className="lg:col-span-2 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--color-border)] pt-4">

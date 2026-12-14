@@ -46,7 +46,6 @@ function NewProductPageInner() {
         draft: {
           tempId: string;
           title: string;
-          description?: string;
           price: string | number;
           stock: string | number;
           category_id?: string;
@@ -58,7 +57,6 @@ function NewProductPageInner() {
       return {
         tempId: d.tempId,
         title: d.title,
-        description: d.description,
         price: d.price,
         stock: d.stock,
         category_id: d.category_id,

@@ -334,6 +334,7 @@ pub fn reset_token(email: &Email) -> String {
     let link = reset_link(email);
     link.split("/recuperar?token=")
         .nth(1)
+        .and_then(|rest| rest.split('&').next())
         .unwrap_or_else(|| panic!("el link no trae el token: {link}"))
         .to_string()
 }
