@@ -47,7 +47,9 @@ async function completarSlot(user: ReturnType<typeof userEvent.setup>, indice: n
   fireEvent.change(inputsDeArchivo()[indice]!, {
     target: { files: [new File(["x"], `${titulo}.png`, { type: "image/png" })] },
   });
-  await user.type(screen.getAllByPlaceholderText("Título del producto")[indice]!, titulo);
+  const tituloInput = screen.getAllByPlaceholderText("Título del producto")[indice]!;
+  await waitFor(() => expect(tituloInput).toHaveFocus());
+  await user.type(tituloInput, titulo);
   await user.type(screen.getAllByPlaceholderText("Precio")[indice]!, "1000");
 }
 
