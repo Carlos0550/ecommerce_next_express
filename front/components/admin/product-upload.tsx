@@ -381,7 +381,7 @@ export function ProductUpload() {
   );
 
   return (
-    <div className="mx-auto flex max-w-[1180px] flex-col gap-4 pb-24">
+    <div className="mx-auto flex max-w-[1180px] flex-col gap-4">
       {fileInput}
 
       {summary && (
@@ -493,7 +493,7 @@ export function ProductUpload() {
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-3">
             <button
               type="button"
-              className={`${btn} hidden max-[640px]:inline-flex`}
+              className={`${btn} min-[641px]:hidden`}
               onClick={() => setApplyOpen((v) => !v)}
             >
               <SlidersHorizontal size={14} />
@@ -764,7 +764,7 @@ export function ProductUpload() {
       />
 
       {rows.length > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-3 md:left-[var(--admin-sidebar-width,0px)]">
+        <div className="sticky bottom-0 z-30 -mx-4 border-t border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-3 md:-mx-6 md:px-6 lg:-mx-7 lg:px-7">
           {publishing ? (
             <div role="status" className="mx-auto flex max-w-[1180px] flex-col gap-1.5">
               <b className="text-[13px] text-[var(--color-text)]">
@@ -782,7 +782,7 @@ export function ProductUpload() {
             </div>
           ) : null}
           <div
-            className={`mx-auto flex max-w-[1180px] flex-wrap items-center gap-3 ${publishing ? "mt-2" : ""}`}
+            className={`mx-auto flex max-w-[1180px] flex-wrap items-center gap-3 max-[640px]:flex-col max-[640px]:items-stretch ${publishing ? "mt-2" : ""}`}
           >
             <div className="min-w-0 flex-1">
               <div className="text-[13px] text-[var(--color-text)]">
@@ -792,17 +792,19 @@ export function ProductUpload() {
                 Lo que no publiques queda guardado en este navegador.
               </small>
             </div>
+            <div className="flex items-center gap-2 max-[640px]:w-full">
             <button type="button" className={btn} onClick={() => router.push(LIST_HREF)}>
               Cancelar
             </button>
             <button
               type="button"
-              className={btnPrimary}
+              className={`${btnPrimary} max-[640px]:flex-1 max-[640px]:justify-center`}
               disabled={readyCount === 0 || !!publishing}
               onClick={onPublish}
             >
               Publicar {readyCount} {readyCount === 1 ? "producto" : "productos"}
             </button>
+            </div>
           </div>
         </div>
       )}
