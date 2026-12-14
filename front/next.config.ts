@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import path from "node:path";
+import { remotePatternsFromHosts } from "./lib/next/remote-patterns";
 
 const nextConfig: NextConfig = {
   turbopack: {
@@ -16,6 +17,7 @@ const nextConfig: NextConfig = {
       { protocol: "http", hostname: "**.sslip.io", port: "9010", pathname: "/images/**" },
       { protocol: "https", hostname: "**.sslip.io", port: "9010", pathname: "/images/**" },
       { protocol: "https", hostname: "s3.cinnamon-makeup.com", pathname: "/images/**" },
+      ...remotePatternsFromHosts(process.env.IMAGES_REMOTE_HOSTS),
     ],
     dangerouslyAllowLocalIP: true,
     qualities: [75, 90],

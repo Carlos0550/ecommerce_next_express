@@ -22,6 +22,8 @@ Variables de entorno (se leen de `backend/.env` si existe):
 | `APP_TZ` | Default `America/Argentina/Buenos_Aires` |
 | `BCRYPT_SALT_ROUNDS` | Default `10` |
 | `UPLOADS_DIR` | Default `uploads` |
+| `TEMP_UPLOADS_DIR` | Imágenes de los borradores de productos; default `<temp del sistema>/cinnamon-uploads`. Se borran los archivos de más de 24 h al arrancar y a las 04:00 |
+| `PRODUCT_PURGE_STATE_FILE` | Fecha de la última purga de productos borrados; default `<temp del sistema>/cinnamon-product-purge-lastrun`. Si no existe, la purga corre al arrancar |
 | `LOG_LEVEL` | Default `info` en producción y `debug` en desarrollo |
 | `REDIS_URL`, `SALES_EMAIL_TO` | Opcionales |
 | `RESEND_API_KEY`, `RESEND_FROM`, `STORE_URL`, `ADMINISTRATIVE_PANEL_URL` | Obligatorias en producción |
