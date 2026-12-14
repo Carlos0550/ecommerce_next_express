@@ -39,11 +39,17 @@ export default function AdminBusinessPage() {
   const [initial, setInitial] = useState<Business | null>(null);
 
   useEffect(() => {
-    if (businessQ.data) {
+    // data === null: el negocio aún no existe (404); se arma un formulario
+    // vacío y el primer guardado lo crea con POST.
+    if (businessQ.data !== undefined) {
+      const base: Business = businessQ.data ?? ({
+        name: "",
+        email: "",
+      } as Business);
       const normalized: Business = {
-        ...businessQ.data,
-        bankData: businessQ.data.bankData ?? [],
-        banner_config: businessQ.data.banner_config ?? DEFAULT_BANNER,
+        ...base,
+        bankData: base.bankData ?? [],
+        banner_config: base.banner_config ?? DEFAULT_BANNER,
       };
       // eslint-disable-next-line react-hooks/set-state-in-effect -- sync server state to local form
       setForm(normalized);
