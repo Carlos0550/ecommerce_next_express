@@ -4,6 +4,7 @@ export const ProductFormSchema = z.object({
   title: z.string().min(1, "Requerido"),
   price: z
     .union([z.string(), z.number()], { error: "Precio inválido" })
+    .refine((v) => String(v).trim() !== "", "Precio inválido")
     .transform((v) => Number(v))
     .refine((v) => Number.isFinite(v) && v >= 0, "Precio inválido"),
   stock: z
@@ -14,7 +15,6 @@ export const ProductFormSchema = z.object({
       "Stock inválido"
     ),
   category_id: z.string().optional(),
-  sku: z.string().optional(),
 });
 
 export type ProductFormInput = z.input<typeof ProductFormSchema>;

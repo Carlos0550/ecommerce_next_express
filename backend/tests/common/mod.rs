@@ -45,13 +45,26 @@ pub mod e7;
 pub struct MemStorage {
     objects: Mutex<HashMap<String, (Vec<u8>, String)>>,
     fail: bool,
+    fail_from: usize,
+    puts: std::sync::atomic::AtomicUsize,
 }
 
 impl MemStorage {
+    pub fn failing_from(puts: usize) -> Self {
+        Self {
+            objects: Mutex::new(HashMap::new()),
+            fail: false,
+            fail_from: puts,
+            puts: std::sync::atomic::AtomicUsize::new(0),
+        }
+    }
+
     pub fn new() -> Self {
         Self {
             objects: Mutex::new(HashMap::new()),
             fail: false,
+            fail_from: usize::MAX,
+            puts: std::sync::atomic::AtomicUsize::new(0),
         }
     }
 
@@ -59,6 +72,8 @@ impl MemStorage {
         Self {
             objects: Mutex::new(HashMap::new()),
             fail: true,
+            fail_from: usize::MAX,
+            puts: std::sync::atomic::AtomicUsize::new(0),
         }
     }
 
@@ -81,7 +96,8 @@ impl Storage for MemStorage {
         bytes: Vec<u8>,
         content_type: &str,
     ) -> Result<String, StorageError> {
-        if self.fail {
+        let nth = self.puts.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if self.fail || nth >= self.fail_from {
             return Err(StorageError::Request("storage caído".to_string()));
         }
         self.objects

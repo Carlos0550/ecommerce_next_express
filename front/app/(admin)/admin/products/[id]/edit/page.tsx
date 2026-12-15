@@ -82,7 +82,6 @@ export default function EditProductPage({
         {productQ.data && (
           <ProductForm
             key={productQ.data.id}
-            mode="edit"
             product={productQ.data}
             categories={categoriesQ.data ?? []}
             onSuccessRedirect="/admin/products"

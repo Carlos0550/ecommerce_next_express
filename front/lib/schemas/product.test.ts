@@ -15,15 +15,24 @@ describe("ProductFormSchema", () => {
     const r = parsear(ProductFormSchema, {
       ...base,
       category_id: "c1",
-      sku: "S-1",
     });
     expect(r.data).toEqual({
       title: "Labial",
       price: 10,
       stock: 3,
       category_id: "c1",
-      sku: "S-1",
     });
+  });
+
+  it("descarta el sku, que ya no es parte del formulario", () => {
+    const r = parsear(ProductFormSchema, { ...base, sku: "S-1" });
+    expect(r.ok).toBe(true);
+    expect(r.data).toEqual({ title: "Labial", price: 10, stock: 3 });
+    expect(r.data).not.toHaveProperty("sku");
+  });
+
+  it("no exige sku", () => {
+    expect(parsear(ProductFormSchema, base).ok).toBe(true);
   });
 
   it("rechaza title vacío con 'Requerido' en title", () => {
@@ -43,14 +52,18 @@ describe("ProductFormSchema", () => {
     ["10.5", 10.5],
     [0, 0],
     ["0", 0],
-    ["", 0],
-    ["   ", 0],
     [" 7 ", 7],
     ["1e2", 100],
   ])("price %j se transforma en %j", (price, esperado) => {
     const r = parsear(ProductFormSchema, { ...base, price });
     expect(r.ok).toBe(true);
     expect((r.data as { price: number }).price).toBe(esperado);
+  });
+
+  it.each([[""], ["   "], ["\t"]])("rechaza price vacío %j con 'Precio inválido' en price", (price) => {
+    const r = parsear(ProductFormSchema, { ...base, price });
+    expect(r.ok).toBe(false);
+    expect(r.fallas).toEqual([{ path: "price", message: "Precio inválido" }]);
   });
 
   it.each([
@@ -131,13 +144,10 @@ describe("ProductFormSchema", () => {
     expect(r.data).not.toHaveProperty("description");
   });
 
-  it.each([
-    ["category_id", 5],
-    ["sku", {}],
-  ])("rechaza %s con un tipo que no es string", (campo, valor) => {
-    const r = parsear(ProductFormSchema, { ...base, [campo]: valor });
+  it("rechaza category_id con un tipo que no es string", () => {
+    const r = parsear(ProductFormSchema, { ...base, category_id: 5 });
     expect(r.ok).toBe(false);
-    expect(r.fallas.every((f) => f.path === campo)).toBe(true);
+    expect(r.fallas.every((f) => f.path === "category_id")).toBe(true);
   });
 });
 
