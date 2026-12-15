@@ -12,7 +12,7 @@ use crate::sales::{dates, money};
 use crate::state::AppState;
 use schema::{ClienteInput, DeudaUpdate, DeudasInput, ListQuery, PagoInput, RangeQuery};
 
-const DEFAULT_VENCIMIENTO: i32 = 30;
+const VENCIMIENTO_DIAS: i32 = 30;
 const DAY_FORMAT: &str = r#"'YYYY-MM-DD"T00:00:00.000Z"'"#;
 
 fn cliente_not_found() -> AppError {
@@ -280,15 +280,15 @@ const ACTIVE_DEUDAS: &str =
 const ACTIVE_PAGOS: &str =
     r#""PagoCC" p WHERE p."cicloId" = ci.id AND p.is_active AND p.deleted_at IS NULL"#;
 
-fn vencido_sql(dias: i32) -> String {
+fn vencido_sql() -> String {
     format!(
         r#"(ci.estado = 'ABIERTO' AND now() > (coalesce(
              (SELECT max(p.fecha) FROM {ACTIVE_PAGOS})::timestamp AT TIME ZONE 'UTC',
-             ci.fecha_apertura) + make_interval(days => {dias})))"#
+             ci.fecha_apertura) + make_interval(days => {VENCIMIENTO_DIAS})))"#
     )
 }
 
-fn ciclo_object(dias: i32) -> String {
+fn ciclo_object() -> String {
     format!(
         r#"json_build_object({},
              'deudas', coalesce((SELECT json_agg({} ORDER BY d.fecha, d.created_at, d.id) FROM {ACTIVE_DEUDAS}), '[]'::json),
@@ -299,7 +299,7 @@ fn ciclo_object(dias: i32) -> String {
         ciclo_fields(),
         deuda_object(),
         pago_object(),
-        vencido_sql(dias)
+        vencido_sql()
     )
 }
 
@@ -328,15 +328,6 @@ fn finish_ciclo(value: Value) -> Result<Value, AppError> {
     Ok(Value::Object(map))
 }
 
-async fn vencimiento_dias(state: &AppState) -> Result<i32, AppError> {
-    let dias: Option<i32> = sqlx::query_scalar(
-        r#"SELECT cc_vencimiento_dias FROM "BusinessData" ORDER BY id ASC LIMIT 1"#,
-    )
-    .fetch_optional(&state.db)
-    .await?;
-    Ok(dias.filter(|d| *d > 0).unwrap_or(DEFAULT_VENCIMIENTO))
-}
-
 fn search_term(search: Option<String>) -> Option<String> {
     search
         .map(|s| s.trim().to_string())
@@ -344,7 +335,6 @@ fn search_term(search: Option<String>) -> Option<String> {
 }
 
 pub async fn list_clientes(state: &AppState, query: ListQuery) -> Result<Value, AppError> {
-    let dias = vencimiento_dias(state).await?;
     let page = query.page.max(1);
     let limit = query.limit.clamp(1, 200);
     let term = search_term(query.search);
@@ -367,7 +357,7 @@ pub async fn list_clientes(state: &AppState, query: ListQuery) -> Result<Value, 
                ELSE 'sin_ciclos' END AS estado
              FROM base b
            )"#,
-        vencido_sql(dias)
+        vencido_sql()
     );
     let sql = format!(
         r#"{cte}
@@ -453,7 +443,6 @@ async fn ciclos(
     cuenta_id: &str,
     range: Option<(Option<Date>, Option<Date>)>,
 ) -> Result<Vec<Value>, AppError> {
-    let dias = vencimiento_dias(state).await?;
     let (from, to, filtered) = match range {
         Some((from, to)) => (from, to, true),
         None => (None, None, false),
@@ -470,7 +459,7 @@ async fn ciclos(
         r#"SELECT {} FROM "Ciclo" ci WHERE ci."cuentaId" = $1
              AND (NOT $4 OR {} OR {})
            ORDER BY ci.fecha_apertura DESC, ci.id DESC"#,
-        ciclo_object(dias),
+        ciclo_object(),
         movement("DeudaCC", "d"),
         movement("PagoCC", "p")
     );

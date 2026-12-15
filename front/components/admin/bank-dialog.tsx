@@ -20,7 +20,7 @@ const Schema = z.object({
   alias: z.string().optional().or(z.literal("")),
   cbu: z.string().optional().or(z.literal("")),
 });
-type Form = z.input<typeof Schema>;
+export type BankForm = z.input<typeof Schema>;
 
 const inputCls =
   "h-10 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-input)] px-3 text-[13px] text-[var(--color-text)] outline-none transition placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-accent)]";
@@ -29,7 +29,7 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   bank?: BankData | null;
-  onSave: (values: Form) => void;
+  onSave: (values: BankForm) => void;
   busy?: boolean;
 };
 
@@ -39,7 +39,7 @@ export function BankDialog({ open, onOpenChange, bank, onSave, busy }: Props) {
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<Form>({
+  } = useForm<BankForm>({
     resolver: zodResolver(Schema),
     defaultValues: {
       bank_name: "",

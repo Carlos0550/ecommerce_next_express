@@ -9,7 +9,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { api, unwrapError } from "@/lib/api";
 import { BrandLogo, Icon } from "@/components/brand";
-import { useBusinessName } from "@/components/business-provider";
+import { STORE } from "@/lib/shop/store";
 import { cn } from "@/lib/utils";
 import { ResetConfirmForm } from "@/components/auth/reset-confirm-form";
 
@@ -36,7 +36,6 @@ export default function RecuperarPage({
     cuenta === "admin" ? "admin" : "customer"
   );
   const [sent, setSent] = useState(false);
-  const businessName = useBusinessName();
 
   const {
     register,
@@ -203,7 +202,7 @@ export default function RecuperarPage({
         </div>
 
         <p className="mt-5 text-center text-[11px] text-[var(--color-text-dim)]">
-          © {new Date().getFullYear()} {businessName}
+          © {new Date().getFullYear()} {STORE.name}
         </p>
       </div>
     </div>

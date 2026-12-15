@@ -1,5 +1,4 @@
-import { cache } from "react";
-import type { Business, Category, Product, FAQ } from "@/lib/types";
+import type { BannerConfig, Category, Product, FAQ } from "@/lib/types";
 
 const SSR_API_URL =
   process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://backend:3000/api";
@@ -26,11 +25,10 @@ async function getJson<T>(path: string, opts?: { tags?: string[]; revalidate?: n
   }
 }
 
-export const fetchBusiness = cache(async (): Promise<Business | null> => {
-  const data = await getJson<any>("/business/public", { tags: ["business"] });
-  if (!data) return null;
-  return (data.business ?? data.data ?? data) as Business;
-});
+export async function fetchBanner(): Promise<BannerConfig | null> {
+  const data = await getJson<{ banner: BannerConfig | null }>("/banner");
+  return data?.banner ?? null;
+}
 
 export async function fetchPublicCategories(): Promise<Category[]> {
   const data = await getJson<any>("/products/public/categories");

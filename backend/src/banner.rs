@@ -1,7 +1,7 @@
 use serde_json::{Map, Value};
+use sqlx::PgPool;
 
-use super::is_http;
-use crate::state::AppState;
+use crate::error::AppError;
 use crate::text::utf16_prefix;
 
 const VARIANTS: [&str; 5] = ["none", "split-grid", "split-single", "centered", "overlay"];
@@ -45,13 +45,8 @@ fn strings(raw: Option<&Value>, trim: bool) -> Value {
     Value::Array(picked)
 }
 
-pub fn sanitize(raw: &Value) -> Option<Value> {
-    let empty = Map::new();
-    let map = match raw {
-        Value::Object(map) => map,
-        Value::Array(_) => &empty,
-        _ => return None,
-    };
+fn sanitize(raw: &Value) -> Option<Value> {
+    let map = raw.as_object()?;
     let mut out = Map::new();
     out.insert(
         "variant".into(),
@@ -75,45 +70,23 @@ pub fn sanitize(raw: &Value) -> Option<Value> {
     Some(Value::Object(out))
 }
 
-fn resolve(state: &AppState, relative: &str) -> String {
-    state.storage.public_url(&format!("business/{relative}"))
+pub async fn read(pool: &PgPool) -> Result<Option<Value>, AppError> {
+    let config: Option<Value> = sqlx::query_scalar(r#"SELECT config FROM "Banner""#)
+        .fetch_optional(pool)
+        .await?;
+    Ok(config)
 }
 
-pub fn resolve_urls(business: &mut Value, state: &AppState) {
-    let Some(map) = business.as_object_mut() else {
-        return;
-    };
-    for key in ["business_image", "favicon", "hero_image"] {
-        let resolved = match map.get(key) {
-            Some(Value::String(text)) if !text.is_empty() => Some(if is_http(text) {
-                text.clone()
-            } else {
-                resolve(state, text)
-            }),
-            _ => None,
-        };
-        match resolved {
-            Some(url) => {
-                map.insert(key.to_string(), Value::String(url));
-            }
-            None => {
-                map.remove(key);
-            }
-        }
-    }
-    if let Some(Value::Object(config)) = map.get_mut("banner_config") {
-        let images: Vec<Value> = match config.get("custom_images") {
-            Some(Value::Array(items)) => items
-                .iter()
-                .map(|item| match item {
-                    Value::String(text) if !text.is_empty() && !is_http(text) => {
-                        Value::String(resolve(state, text))
-                    }
-                    other => other.clone(),
-                })
-                .collect(),
-            _ => Vec::new(),
-        };
-        config.insert("custom_images".into(), Value::Array(images));
-    }
+pub async fn save(pool: &PgPool, raw: Option<&Value>) -> Result<Value, AppError> {
+    let config = raw
+        .and_then(sanitize)
+        .ok_or_else(|| AppError::bad_request("invalid_banner", "Banner inválido"))?;
+    sqlx::query(
+        r#"INSERT INTO "Banner" (config) VALUES ($1)
+           ON CONFLICT (id) DO UPDATE SET config = EXCLUDED.config"#,
+    )
+    .bind(&config)
+    .execute(pool)
+    .await?;
+    Ok(config)
 }

@@ -12,8 +12,8 @@ import { api, unwrapError } from "@/lib/api";
 import { useCartStore } from "@/stores/cart.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { Icon } from "@/components/brand";
-import { useBusiness } from "@/components/business-provider";
 import { BankDataDisplay } from "@/components/shop/bank-data-display";
+import { BANK_ACCOUNTS_KEY, fetchBankAccounts } from "@/lib/shop/bank-accounts";
 import { formatARS, cn } from "@/lib/utils";
 import type { User } from "@/lib/types";
 
@@ -38,8 +38,8 @@ export default function CheckoutPage() {
   const clear = useCartStore((s) => s.clear);
   const token = useAuthStore((s) => s.token);
   const storedUser = useAuthStore((s) => s.user);
-  const business = useBusiness();
-  const bankAccounts = business?.bankData ?? [];
+  const accountsQ = useQuery({ queryKey: BANK_ACCOUNTS_KEY, queryFn: fetchBankAccounts });
+  const bankAccounts = accountsQ.data ?? [];
   const [method, setMethod] = useState(PAYMENTS[0].k);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -194,9 +194,11 @@ export default function CheckoutPage() {
               {PAYMENTS.map((m) => {
                 const sub =
                   m.k === "TRANSFERENCIA"
-                    ? bankAccounts.length > 0
-                      ? "CBU/Alias disponibles"
-                      : "No disponible"
+                    ? accountsQ.isPending
+                      ? "Cargando…"
+                      : bankAccounts.length > 0
+                        ? "CBU/Alias disponibles"
+                        : "No disponible"
                     : m.sub;
                 return (
                   <button
@@ -229,7 +231,27 @@ export default function CheckoutPage() {
             </div>
             {method === "TRANSFERENCIA" && (
               <>
-                <BankDataDisplay accounts={bankAccounts} />
+                {accountsQ.isPending ? (
+                  <div className="mt-4 rounded-xl bg-[var(--color-bg-input)] p-4 text-[12px] text-[var(--color-text-dim)]">
+                    Cargando datos para transferencia…
+                  </div>
+                ) : accountsQ.isError ? (
+                  <div
+                    role="alert"
+                    className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--color-border-strong)] bg-[var(--color-bg-input)] p-4 text-[12px] text-[var(--color-text-dim)]"
+                  >
+                    No pudimos cargar los datos para transferencia.
+                    <button
+                      type="button"
+                      onClick={() => accountsQ.refetch()}
+                      className="shrink-0 rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 font-semibold text-[var(--color-text)]"
+                    >
+                      Reintentar
+                    </button>
+                  </div>
+                ) : (
+                  <BankDataDisplay accounts={bankAccounts} />
+                )}
                 <div className="mt-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-input)] p-3.5">
                   <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.5px] text-[var(--color-text-dim)]">
                     Comprobante de transferencia

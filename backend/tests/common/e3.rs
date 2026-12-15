@@ -5,43 +5,6 @@ use sqlx::{AssertSqlSafe, PgPool};
 
 use super::{Reply, Rq, e1::*};
 
-pub const BIZ_REQUIRED: [&str; 5] = ["name", "email", "phone", "city", "state"];
-pub const PALETTES: [&str; 8] = [
-    "kuromi",
-    "mono",
-    "blush",
-    "sage",
-    "ocean",
-    "sunset",
-    "midnight",
-    "argentina",
-];
-pub const PALETTE_MESSAGE: &str = "Paleta inválida. Valores: kuromi | mono | blush | sage | ocean | sunset | midnight | argentina";
-pub const WA_SECRETS: [&str; 5] = [
-    "wa-token-secreto",
-    "wa-key-secreta",
-    "wa-webhook-secreto",
-    "5491155550000",
-    "5491100000000",
-];
-pub const BIZ_KEYS: [&str; 16] = [
-    "id",
-    "name",
-    "email",
-    "phone",
-    "address",
-    "city",
-    "state",
-    "description",
-    "business_image",
-    "favicon",
-    "type",
-    "hero_image",
-    "active_palette",
-    "banner_config",
-    "cc_vencimiento_dias",
-    "bankData",
-];
 pub const EGRESO_UPDATED_AT: &str = "2024-02-01T00:00:00.000Z";
 pub const INVALID_PAYLOAD: &str = "Datos inválidos";
 pub const INVALID_DATE: &str = "Fecha inválida";
@@ -109,189 +72,18 @@ pub fn sorted(keys: &[&str]) -> Vec<String> {
     keys
 }
 
-pub fn biz_body() -> Value {
-    json!({
-        "name": "Mi Tienda",
-        "email": "mi@tienda.test",
-        "phone": "1144443333",
-        "city": "Rosario",
-        "state": "Santa Fe",
-    })
-}
-
-pub async fn insert_business(pool: &PgPool, id: &str) {
-    sqlx::query(
-        r#"INSERT INTO "BusinessData"
-             (id, name, email, phone, address, city, state, description, type, active_palette,
-              cc_vencimiento_dias, whatsapp_access_token, whatsapp_api_key, whatsapp_connected,
-              whatsapp_enabled, whatsapp_phone_number, whatsapp_session_id,
-              whatsapp_webhook_secret, whatsapp_allowed_remitents)
-           VALUES ($1, 'Tienda Test', 'tienda@negocio.test', '1155550000', 'Calle Falsa 123',
-                   'Rosario', 'Santa Fe', 'Somos una tienda', 'Indumentaria', 'mono', 45,
-                   'wa-token-secreto', 'wa-key-secreta', true, true, '5491155550000', 7,
-                   'wa-webhook-secreto', '5491100000000,5491100000001')"#,
-    )
-    .bind(id)
-    .execute(pool)
-    .await
-    .unwrap();
-}
-
-pub fn seeded_business(id: &str) -> Value {
-    json!({
-        "id": id,
-        "name": "Tienda Test",
-        "email": "tienda@negocio.test",
-        "phone": "1155550000",
-        "address": "Calle Falsa 123",
-        "city": "Rosario",
-        "state": "Santa Fe",
-        "description": "Somos una tienda",
-        "type": "Indumentaria",
-        "active_palette": "mono",
-        "banner_config": null,
-        "cc_vencimiento_dias": 45,
-        "bankData": [],
-    })
-}
-
-pub async fn set_text(pool: &PgPool, id: &str, column: &str, value: Option<&str>) {
-    sqlx::query(AssertSqlSafe(format!(
-        r#"UPDATE "BusinessData" SET "{column}" = $1 WHERE id = $2"#
-    )))
-    .bind(value)
-    .bind(id)
-    .execute(pool)
-    .await
-    .unwrap();
-}
-
-pub async fn set_banner(pool: &PgPool, id: &str, value: Option<Value>) {
-    sqlx::query(r#"UPDATE "BusinessData" SET banner_config = $1 WHERE id = $2"#)
-        .bind(value)
-        .bind(id)
-        .execute(pool)
-        .await
-        .unwrap();
-}
-
-pub async fn set_palette(pool: &PgPool, id: &str, palette: &str) {
-    set_text(pool, id, "active_palette", Some(palette)).await;
-}
-
-pub async fn insert_bank(
-    pool: &PgPool,
-    id: &str,
-    business_id: &str,
-    bank: &str,
-    alias: Option<&str>,
-    cbu: Option<&str>,
-) {
-    sqlx::query(
-        r#"INSERT INTO "BusinessBankData" (id, bank_name, account_number, account_holder, "businessId", alias, cbu)
-           VALUES ($1, $2, '000-111', 'Tienda SA', $3, $4, $5)"#,
-    )
-    .bind(id)
-    .bind(bank)
-    .bind(business_id)
-    .bind(alias)
-    .bind(cbu)
-    .execute(pool)
-    .await
-    .unwrap();
-}
-
-pub fn bank_json(
-    id: &str,
-    business_id: &str,
-    bank: &str,
-    alias: Option<&str>,
-    cbu: Option<&str>,
-) -> Value {
-    json!({
-        "id": id,
-        "bank_name": bank,
-        "account_number": "000-111",
-        "account_holder": "Tienda SA",
-        "businessId": business_id,
-        "alias": alias,
-        "cbu": cbu,
-    })
-}
-
-pub async fn snapshot(pool: &PgPool, id: &str) -> Option<Value> {
-    sqlx::query_scalar(r#"SELECT to_jsonb(b) FROM "BusinessData" b WHERE id = $1"#)
-        .bind(id)
-        .fetch_optional(pool)
-        .await
-        .unwrap()
-}
-
-pub async fn all_businesses(pool: &PgPool) -> Vec<Value> {
-    sqlx::query_scalar(r#"SELECT to_jsonb(b) FROM "BusinessData" b ORDER BY id"#)
+pub async fn banner_rows(pool: &PgPool) -> Vec<Value> {
+    sqlx::query_scalar(r#"SELECT config FROM "Banner" ORDER BY id"#)
         .fetch_all(pool)
         .await
         .unwrap()
 }
 
-pub async fn bank_rows(pool: &PgPool, business_id: &str) -> Vec<Value> {
-    sqlx::query_scalar(
-        r#"SELECT to_jsonb(b) FROM "BusinessBankData" b WHERE "businessId" = $1 ORDER BY bank_name"#,
-    )
-    .bind(business_id)
-    .fetch_all(pool)
-    .await
-    .unwrap()
-}
-
-pub async fn business_count(pool: &PgPool) -> i64 {
-    sqlx::query_scalar(r#"SELECT count(*) FROM "BusinessData""#)
-        .fetch_one(pool)
+pub async fn account_rows(pool: &PgPool) -> Vec<Value> {
+    sqlx::query_scalar(r#"SELECT to_jsonb(b) FROM "BankAccounts" b ORDER BY b."position""#)
+        .fetch_all(pool)
         .await
         .unwrap()
-}
-
-pub async fn bank_count(pool: &PgPool) -> i64 {
-    sqlx::query_scalar(r#"SELECT count(*) FROM "BusinessBankData""#)
-        .fetch_one(pool)
-        .await
-        .unwrap()
-}
-
-pub fn normalized(mut value: Value) -> Value {
-    if let Some(banks) = value.get_mut("bankData").and_then(Value::as_array_mut) {
-        banks.sort_by(|a, b| {
-            a["bank_name"]
-                .as_str()
-                .unwrap_or("")
-                .cmp(b["bank_name"].as_str().unwrap_or(""))
-        });
-    }
-    value
-}
-
-pub fn strip_ids(mut value: Value) -> Value {
-    if let Some(object) = value.as_object_mut() {
-        object.shift_remove("id");
-        if let Some(banks) = object.get_mut("bankData").and_then(Value::as_array_mut) {
-            for bank in banks {
-                if let Some(bank) = bank.as_object_mut() {
-                    bank.shift_remove("id");
-                    bank.shift_remove("businessId");
-                }
-            }
-        }
-    }
-    normalized(value)
-}
-
-pub fn assert_no_whatsapp(reply: &Reply) {
-    let text = reply.text();
-    for secret in WA_SECRETS {
-        assert!(!text.contains(secret), "filtra {secret}: {text}");
-    }
-    assert!(!text.contains("whatsapp"), "filtra whatsapp: {text}");
-    assert!(!text.contains("webhook"), "filtra webhook: {text}");
 }
 
 pub fn default_banner() -> Value {

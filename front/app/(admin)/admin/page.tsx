@@ -152,7 +152,7 @@ export default function AdminDashboardPage() {
               { href: "/admin/pos", label: "Abrir POS / Caja", icon: "cash" as const },
               { href: "/admin/products", label: "Productos", icon: "box" as const },
               { href: "/admin/orders", label: "Órdenes pendientes", icon: "package" as const },
-              { href: "/admin/business", label: "Datos del negocio", icon: "settings" as const },
+              { href: "/admin/banner", label: "Banner de la tienda", icon: "image" as const },
             ].map((l) => (
               <Link
                 key={l.href}

@@ -168,18 +168,27 @@ async fn clients_are_searched_by_name_phone_or_email(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "./migrations")]
-async fn the_due_window_comes_from_the_business(pool: PgPool) {
+async fn a_cycle_is_overdue_after_thirty_days_without_a_payment(pool: PgPool) {
     let w = world(pool).await;
-    vencimiento(&w.h.pool, 100).await;
-    cuatro_estados(&w).await;
-    let body = listado(&w, "?estado=abierto").await;
-    assert_eq!(ids(&body["data"]["items"]), vec!["vencido", "abierto"]);
-    sqlx::query(r#"UPDATE "BusinessData" SET cc_vencimiento_dias = 0"#)
-        .execute(&w.h.pool)
-        .await
-        .unwrap();
-    let body = listado(&w, "?estado=vencido").await;
-    assert_eq!(ids(&body["data"]["items"]), vec!["vencido"]);
+    for (n, (id, abierto_hace)) in [("justo", "29 days 23 hours"), ("pasado", "30 days 1 hour")]
+        .into_iter()
+        .enumerate()
+    {
+        let n = n as u32;
+        cliente(&w.h.pool, id, id, &format!("+54112222000{n}"), n + 1).await;
+        ciclo(
+            &w.h.pool,
+            &format!("c_{id}"),
+            id,
+            "ABIERTO",
+            &format!("now() - interval '{abierto_hace}'"),
+        )
+        .await;
+    }
+    let abiertos = listado(&w, "?estado=abierto").await;
+    assert_eq!(ids(&abiertos["data"]["items"]), vec!["justo"]);
+    let vencidos = listado(&w, "?estado=vencido").await;
+    assert_eq!(ids(&vencidos["data"]["items"]), vec!["pasado"]);
 }
 
 #[sqlx::test(migrations = "./migrations")]

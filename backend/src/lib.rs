@@ -1,6 +1,7 @@
 pub mod app;
 pub mod auth;
-pub mod business;
+pub mod bank_accounts;
+pub mod banner;
 pub mod cart;
 pub mod config;
 pub mod cuentas_corrientes;
@@ -15,6 +16,7 @@ pub mod routes;
 pub mod sales;
 pub mod state;
 pub mod storage;
+pub mod store;
 pub mod telemetry;
 pub mod text;
 pub mod tls;

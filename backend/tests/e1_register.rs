@@ -338,7 +338,7 @@ async fn shop_register_sends_the_welcome_mail_with_defaults(pool: PgPool) {
     assert_eq!(reply.status.as_u16(), 200);
     let mail = only_mail(&h);
     assert_eq!(mail.to, vec!["ana@tienda.com".to_string()]);
-    assert_eq!(mail.subject, "Bienvenido/a a Tienda online");
+    assert_eq!(mail.subject, "Bienvenido/a a Cinnamon Makeup");
     assert_eq!(
         mail_text(&mail),
         "Hola Ana Maria, tu contraseña es: Clave123"
@@ -349,7 +349,7 @@ async fn shop_register_sends_the_welcome_mail_with_defaults(pool: PgPool) {
         html.contains("Tu contraseña de acceso es: <strong>Clave123</strong>"),
         "{html}"
     );
-    assert!(html.contains("Tienda online"), "{html}");
+    assert!(html.contains("Cinnamon Makeup"), "{html}");
     assert!(html.contains("#C9A4FF"), "paleta kuromi por defecto");
     assert!(
         !html.contains("{{"),
@@ -358,35 +358,26 @@ async fn shop_register_sends_the_welcome_mail_with_defaults(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "./migrations")]
-async fn welcome_mail_uses_the_business_and_its_active_palette(pool: PgPool) {
+async fn welcome_mail_carries_the_store_data_and_the_kuromi_palette(pool: PgPool) {
     let h = Harness::new(pool);
-    seed_business(&h.pool, "Kuromi Shop", "ocean").await;
     register(&h, 1, &register_body("ana@tienda.com", "ana", "Clave123")).await;
     let mail = only_mail(&h);
-    assert_eq!(mail.subject, "Bienvenido/a a Kuromi Shop");
+    assert_eq!(mail.subject, "Bienvenido/a a Cinnamon Makeup");
     let html = mail_html(&mail);
     for expected in [
-        "Kuromi Shop",
-        "Calle Falsa 123",
-        "Rosario",
-        "Santa Fe",
-        "#1F87A6",
-        "#F4F8FA",
+        "Cinnamon Makeup",
+        "Entre Av. Roque Gonzáles y Sáenz Peña",
+        "Candelaria",
+        "Misiones",
+        "#0B0A0D",
+        "#141118",
+        "#F4EEFB",
+        "#A99BBE",
+        "#C9A4FF",
     ] {
         assert!(html.contains(expected), "falta {expected}: {html}");
     }
-    assert!(!html.contains("#C9A4FF"), "no debería usar kuromi: {html}");
     assert!(!html.contains("{{"), "{html}");
-}
-
-#[sqlx::test(migrations = "./migrations")]
-async fn unknown_palette_falls_back_to_kuromi(pool: PgPool) {
-    let h = Harness::new(pool);
-    seed_business(&h.pool, "Mi Negocio", "no-existe").await;
-    register(&h, 1, &register_body("ana@tienda.com", "ana", "Clave123")).await;
-    let html = mail_html(&only_mail(&h));
-    assert!(html.contains("#C9A4FF"), "{html}");
-    assert!(html.contains("Mi Negocio"));
 }
 
 #[sqlx::test(migrations = "./migrations")]
@@ -450,7 +441,7 @@ async fn admin_register_mails_a_generated_password_that_works(pool: PgPool) {
     .await;
     let mail = only_mail(&h);
     assert_eq!(mail.to, vec!["nuevo@tienda.com".to_string()]);
-    assert_eq!(mail.subject, "Bienvenido/a a Tienda online");
+    assert_eq!(mail.subject, "Bienvenido/a a Cinnamon Makeup");
     let text = mail_text(&mail);
     assert!(
         text.starts_with("Hola Pedro Gomez, tu contraseña es: "),
@@ -718,10 +709,10 @@ async fn new_admin_mail_carries_the_temporary_password(pool: PgPool) {
     .await;
     let mail = only_mail(&h);
     assert_eq!(mail.to, vec!["na@tienda.com".to_string()]);
-    assert_eq!(mail.subject, "Bienvenido/a a Tienda online");
+    assert_eq!(mail.subject, "Bienvenido/a a Cinnamon Makeup");
     assert_eq!(
         mail_text(&mail),
-        "Hola Nuevo Admin, bienvenido/a a Tienda online"
+        "Hola Nuevo Admin, bienvenido/a a Cinnamon Makeup"
     );
     let html = mail_html(&mail);
     let password = html
@@ -747,7 +738,6 @@ async fn new_admin_mail_carries_the_temporary_password(pool: PgPool) {
 #[sqlx::test(migrations = "./migrations")]
 async fn new_customer_mail_has_no_password(pool: PgPool) {
     let h = Harness::new(pool);
-    seed_business(&h.pool, "Kuromi Shop", "sage").await;
     let admin = seed_admin(&h.pool, "jefe@tienda.com").await;
     new_user(
         &h,
@@ -756,14 +746,14 @@ async fn new_customer_mail_has_no_password(pool: PgPool) {
     )
     .await;
     let mail = only_mail(&h);
-    assert_eq!(mail.subject, "Bienvenido/a a Kuromi Shop");
+    assert_eq!(mail.subject, "Bienvenido/a a Cinnamon Makeup");
     assert_eq!(
         mail_text(&mail),
-        "Hola Ana Lopez, bienvenido/a a Kuromi Shop"
+        "Hola Ana Lopez, bienvenido/a a Cinnamon Makeup"
     );
     let html = mail_html(&mail);
     assert!(
-        html.contains("Ana Lopez") && html.contains("Kuromi Shop"),
+        html.contains("Ana Lopez") && html.contains("Cinnamon Makeup"),
         "{html}"
     );
     assert!(!html.contains("temporal"), "{html}");

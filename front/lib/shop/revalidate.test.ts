@@ -20,6 +20,7 @@ describe("afectaTienda", () => {
     ["delete", "/sales/12"],
     ["post", "/orders/create"],
     ["patch", "/orders/7/status"],
+    ["put", "/banner"],
     ["POST", "/products/save-product"],
     ["post", "/products/save-product?x=1"],
     ["post", "products/save-product"],
@@ -38,7 +39,8 @@ describe("afectaTienda", () => {
     ["delete", "/products/draft/tmp1"],
     ["post", "/orders/7/receipt"],
     ["post", "/cart/merge"],
-    ["put", "/business/1"],
+    ["put", "/bank-accounts"],
+    ["get", "/banner"],
     ["post", "/faq"],
     ["post", "/egresos"],
     ["post", "/productsx"],
@@ -63,13 +65,13 @@ describe("programarRevalidacionTienda", () => {
     vi.unstubAllGlobals();
   });
 
-  it("llama una vez a /api/revalidate-business pasada la espera", () => {
+  it("llama una vez a /api/revalidate-shop pasada la espera", () => {
     programarRevalidacionTienda();
     vi.advanceTimersByTime(ESPERA_REVALIDACION_MS - 1);
     expect(fetchMock).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith("/api/revalidate-business", { method: "POST" });
+    expect(fetchMock).toHaveBeenCalledWith("/api/revalidate-shop", { method: "POST" });
   });
 
   it("agrupa varias escrituras seguidas en una sola llamada, contada desde la última", () => {
