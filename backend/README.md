@@ -27,6 +27,7 @@ Variables de entorno (se leen de `backend/.env` si existe):
 | `LOG_LEVEL` | Default `info` en producción y `debug` en desarrollo |
 | `REDIS_URL`, `SALES_EMAIL_TO` | Opcionales |
 | `RESEND_API_KEY`, `RESEND_FROM`, `STORE_URL`, `ADMINISTRATIVE_PANEL_URL` | Obligatorias en producción |
+| `LOCAL_ADMIN_EMAIL`, `LOCAL_ADMIN_PASSWORD`, `LOCAL_ADMIN_NAME` | Opcionales, solo fuera de producción. Si al arrancar no hay ningún admin, se crea uno con estos datos; si el email ya es de un cliente, pasa a admin y conserva su contraseña |
 | `RUSTFS_ENDPOINT`, `RUSTFS_PORT`, `RUSTFS_USE_SSL`, `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY` | Obligatorias en producción |
 | `RUSTFS_BUCKET` | Default `images` |
 | `RUSTFS_PUBLIC_URL` | Opcional. Base de las URLs públicas de los objetos (`http://localhost:9000`) cuando difiere del endpoint por el que el backend llega al storage, como en Docker. Sin esto se arma con `RUSTFS_ENDPOINT`/`RUSTFS_PORT` |

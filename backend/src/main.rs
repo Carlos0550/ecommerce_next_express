@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cinnamon_api::app::build_app;
+use cinnamon_api::auth::local_admin;
 use cinnamon_api::config::Config;
 use cinnamon_api::mail::{LogMailer, Mailer, ResendMailer};
 use cinnamon_api::products::jobs;
@@ -60,6 +61,7 @@ async fn run(config: Config) -> Result<(), Box<dyn std::error::Error>> {
 
     let port = config.port;
     let state = AppState::new(pool, config, storage, mailer);
+    local_admin::ensure(&state).await?;
     jobs::spawn(state.clone());
     let app = build_app(state);
 

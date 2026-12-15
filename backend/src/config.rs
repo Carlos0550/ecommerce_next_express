@@ -32,6 +32,9 @@ pub struct Config {
     pub rustfs_bucket: String,
     pub rustfs_public_url: Option<String>,
     pub trust_proxy: u32,
+    pub local_admin_email: Option<String>,
+    pub local_admin_password: Option<String>,
+    pub local_admin_name: Option<String>,
     pub warnings: Vec<String>,
 }
 
@@ -187,6 +190,9 @@ impl Config {
             rustfs_public_url: get("RUSTFS_PUBLIC_URL")
                 .map(|url| url.trim_end_matches('/').to_string()),
             trust_proxy,
+            local_admin_email: get("LOCAL_ADMIN_EMAIL"),
+            local_admin_password: lookup("LOCAL_ADMIN_PASSWORD").filter(|v| !v.is_empty()),
+            local_admin_name: get("LOCAL_ADMIN_NAME"),
             warnings,
         })
     }
@@ -219,6 +225,9 @@ impl Config {
             rustfs_bucket: "images".to_string(),
             rustfs_public_url: None,
             trust_proxy: 0,
+            local_admin_email: None,
+            local_admin_password: None,
+            local_admin_name: None,
             warnings: Vec::new(),
         }
     }
