@@ -2,7 +2,7 @@ use rust_decimal::Decimal;
 
 use crate::mail::Email;
 use crate::mail::templates::PURCHASE_EMAIL;
-use crate::mail::theme::{apply_theme, current_year, load_theme};
+use crate::mail::theme::{apply_theme, current_year};
 use crate::sales::dates;
 use crate::sales::mail::escape;
 use crate::sales::money;
@@ -26,8 +26,7 @@ fn or_na(text: &str) -> &str {
     if text.trim().is_empty() { "N/A" } else { text }
 }
 
-async fn build(state: &AppState, purchase: &Purchase) -> Result<Email, sqlx::Error> {
-    let theme = load_theme(&state.db).await?;
+fn build(state: &AppState, purchase: &Purchase) -> Email {
     let tz = state.config.app_tz.as_str();
     let rows: String = purchase
         .lines
@@ -54,25 +53,21 @@ async fn build(state: &AppState, purchase: &Purchase) -> Result<Email, sqlx::Err
         .replace("{{products_list}}", &rows)
         .replace("{{subtotal}}", &money::ars(purchase.total))
         .replace("{{final_total}}", &money::ars(purchase.total));
-    let html = apply_theme(&html, &theme, current_year(tz));
-    Ok(Email {
+    let html = apply_theme(&html, current_year(tz));
+    Email {
         to: vec![purchase.buyer_email.clone()],
         subject: format!("Confirmación de compra #{}", purchase.order_id),
         text: None,
         html: Some(html),
         from: None,
-    })
+    }
 }
 
 pub async fn send(state: &AppState, purchase: Purchase) {
     if purchase.buyer_email.trim().is_empty() {
         return;
     }
-    let result = match build(state, &purchase).await {
-        Ok(email) => state.mailer.send(email).await.map_err(|e| e.to_string()),
-        Err(error) => Err(error.to_string()),
-    };
-    if let Err(error) = result {
+    if let Err(error) = state.mailer.send(build(state, &purchase)).await {
         tracing::error!(orderId = %purchase.order_id, err = %error, "order_notify_failed");
     }
 }

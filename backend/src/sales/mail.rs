@@ -7,7 +7,7 @@ use crate::auth::input::js_truthy;
 use crate::cart::js::to_string;
 use crate::mail::Email;
 use crate::mail::templates::SALE_EMAIL;
-use crate::mail::theme::{apply_theme, current_year, load_theme};
+use crate::mail::theme::{apply_theme, current_year};
 use crate::state::AppState;
 
 pub struct MailLine {
@@ -119,7 +119,6 @@ async fn build(state: &AppState, sale: &SaleMail) -> Result<Option<Email>, sqlx:
         }
         None => None,
     };
-    let theme = load_theme(&state.db).await?;
     let tz = state.config.app_tz.as_str();
     let rows: String = sale
         .lines
@@ -156,7 +155,7 @@ async fn build(state: &AppState, sale: &SaleMail) -> Result<Option<Email>, sqlx:
         )
         .replace("{{tax}}", &money::ars(sale.tax_amount))
         .replace("{{final_total}}", &money::ars(sale.final_total));
-    let html = apply_theme(&html, &theme, current_year(tz));
+    let html = apply_theme(&html, current_year(tz));
     let to = recipients(state).await?;
     if to.is_empty() {
         tracing::warn!("No recipient configured for sale email");

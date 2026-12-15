@@ -104,7 +104,6 @@ export function BannerEditor({
         </span>
       </div>
 
-      {/* Variant picker */}
       <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-5">
         {VARIANTS.map((v) => {
           const active = value.variant === v.id;
@@ -272,7 +271,7 @@ function CustomImagesEditor({
       const fd = new FormData();
       fd.append("file", file);
       const { data } = await api.post<{ success: boolean; url?: string }>(
-        "/business/upload-banner-image",
+        "/banner/image",
         fd,
         { headers: { "Content-Type": "multipart/form-data" } },
       );
@@ -588,7 +587,6 @@ function VariantPreview({
       </svg>
     );
   }
-  // overlay
   return (
     <svg viewBox="0 0 80 36" className="h-[36px] w-full">
       <rect x="2" y="2" width="76" height="32" rx="6" fill={stroke} opacity="0.55" />

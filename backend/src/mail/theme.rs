@@ -1,68 +1,5 @@
-use sqlx::PgPool;
-
-use super::palettes::{DEFAULT_PALETTE, is_valid_palette_name, palette};
-
-const DEFAULT_BUSINESS_NAME: &str = "Tienda online";
-
-#[derive(Debug, Clone, Default, sqlx::FromRow)]
-pub struct Business {
-    pub name: String,
-    pub address: String,
-    pub city: String,
-    pub state: String,
-    pub email: String,
-    pub phone: String,
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct BusinessTheme {
-    pub business: Option<Business>,
-    pub palette: String,
-}
-
-impl BusinessTheme {
-    pub fn business_name(&self) -> String {
-        business_name(self.business.as_ref())
-    }
-}
-
-pub fn business_name(business: Option<&Business>) -> String {
-    business
-        .map(|b| b.name.as_str())
-        .filter(|name| !name.is_empty())
-        .unwrap_or(DEFAULT_BUSINESS_NAME)
-        .to_string()
-}
-
-pub async fn load_theme(db: &PgPool) -> Result<BusinessTheme, sqlx::Error> {
-    let row: Option<(String, String, String, String, String, String, String)> = sqlx::query_as(
-        r#"SELECT name, address, city, state, email, phone, active_palette
-           FROM "BusinessData" ORDER BY id ASC LIMIT 1"#,
-    )
-    .fetch_optional(db)
-    .await?;
-    Ok(match row {
-        None => BusinessTheme {
-            business: None,
-            palette: DEFAULT_PALETTE.to_string(),
-        },
-        Some((name, address, city, state, email, phone, active_palette)) => BusinessTheme {
-            business: Some(Business {
-                name,
-                address,
-                city,
-                state,
-                email,
-                phone,
-            }),
-            palette: if is_valid_palette_name(&active_palette) {
-                active_palette
-            } else {
-                DEFAULT_PALETTE.to_string()
-            },
-        },
-    })
-}
+use super::palettes::KUROMI;
+use crate::store;
 
 pub fn current_year(tz: &str) -> i16 {
     let now = jiff::Timestamp::now();
@@ -72,10 +9,8 @@ pub fn current_year(tz: &str) -> i16 {
         .unwrap_or(1970)
 }
 
-pub fn apply_theme(html: &str, theme: &BusinessTheme, year: i16) -> String {
-    let tokens = palette(&theme.palette);
-    let business = theme.business.as_ref();
-    let pick = |value: Option<&str>| value.unwrap_or("").to_string();
+pub fn apply_theme(html: &str, year: i16) -> String {
+    let tokens = &KUROMI;
     let replacements: Vec<(&str, String)> = vec![
         ("{{color_bg}}", tokens.bg.to_string()),
         ("{{color_bg_elev}}", tokens.bg_elev.to_string()),
@@ -103,24 +38,10 @@ pub fn apply_theme(html: &str, theme: &BusinessTheme, year: i16) -> String {
         ("{{color_footer_bg}}", tokens.bg_elev.to_string()),
         ("{{color_footer_text}}", tokens.text_dim.to_string()),
         ("{{color_table_header_bg}}", tokens.bg_input.to_string()),
-        ("{{business_name}}", business_name(business)),
-        (
-            "{{business_address}}",
-            pick(business.map(|b| b.address.as_str())),
-        ),
-        ("{{business_city}}", pick(business.map(|b| b.city.as_str()))),
-        (
-            "{{business_state}}",
-            pick(business.map(|b| b.state.as_str())),
-        ),
-        (
-            "{{business_email}}",
-            pick(business.map(|b| b.email.as_str())),
-        ),
-        (
-            "{{business_phone}}",
-            pick(business.map(|b| b.phone.as_str())),
-        ),
+        ("{{business_name}}", store::NAME.to_string()),
+        ("{{business_address}}", store::ADDRESS.to_string()),
+        ("{{business_city}}", store::CITY.to_string()),
+        ("{{business_state}}", store::STATE.to_string()),
         ("{{year}}", year.to_string()),
     ];
     let mut output = html.to_string();

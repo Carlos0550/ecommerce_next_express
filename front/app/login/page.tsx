@@ -12,7 +12,7 @@ import { api, unwrapError } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth.store";
 import { useCartStore } from "@/stores/cart.store";
 import { BrandLogo, Icon } from "@/components/brand";
-import { useBusinessName } from "@/components/business-provider";
+import { STORE } from "@/lib/shop/store";
 import { cn } from "@/lib/utils";
 
 const Schema = z.object({
@@ -27,7 +27,6 @@ export default function ShopLoginPage() {
   const cartItems = useCartStore((s) => s.items);
   const clearCart = useCartStore((s) => s.clear);
   const [showPw, setShowPw] = useState(false);
-  const businessName = useBusinessName();
 
   const { register, handleSubmit, formState: { errors } } = useForm<Input>({
     resolver: zodResolver(Schema),
@@ -49,7 +48,7 @@ export default function ShopLoginPage() {
             })),
           });
           clearCart();
-        } catch { /* non-fatal */ }
+        } catch {}
       }
       toast.success(`¡Hola ${data.user.name}!`);
       router.push("/account");
@@ -80,7 +79,7 @@ export default function ShopLoginPage() {
           </p>
         </div>
         <div className="text-[11px] text-[var(--color-text-dim)]">
-          © {new Date().getFullYear()} {businessName}
+          © {new Date().getFullYear()} {STORE.name}
         </div>
       </div>
 

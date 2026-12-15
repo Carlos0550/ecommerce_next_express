@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ProductImg, Icon } from "@/components/brand";
 import { AddToCart } from "@/components/shop/add-to-cart";
-import { fetchBusiness, fetchPublicProduct } from "@/lib/shop/server";
+import { fetchPublicProduct } from "@/lib/shop/server";
+import { STORE } from "@/lib/shop/store";
 import { productMetaDescription } from "@/lib/shop/product-meta";
 import { formatARS } from "@/lib/utils";
 
@@ -17,15 +18,12 @@ export async function generateMetadata({
   params: Promise<Params>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const [product, business] = await Promise.all([
-    fetchPublicProduct(slug),
-    fetchBusiness(),
-  ]);
+  const product = await fetchPublicProduct(slug);
   if (!product) return { title: "Producto" };
   const description = productMetaDescription(
     product.title,
     product.price,
-    business?.name
+    STORE.name
   );
   return {
     title: product.title,

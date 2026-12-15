@@ -568,7 +568,6 @@ async fn a_null_item_is_an_internal_error(pool: PgPool) {
 #[sqlx::test(migrations = "./migrations")]
 async fn the_buyer_gets_a_purchase_mail(pool: PgPool) {
     let h = Harness::new(pool);
-    seed_business(&h.pool, "Cinnamon Store", "kuromi").await;
     two_products(&h.pool).await;
     let reply = create(
         &h,
@@ -591,7 +590,8 @@ async fn the_buyer_gets_a_purchase_mail(pool: PgPool) {
         "transferencia",
         "Ana Gómez",
         "ana@cliente.test",
-        "Cinnamon Store",
+        "Cinnamon Makeup",
+        "#C9A4FF",
     ] {
         assert!(html.contains(needle), "falta {needle}: {html}");
     }

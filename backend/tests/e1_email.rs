@@ -5,38 +5,6 @@ use common::*;
 use serde_json::json;
 use sqlx::PgPool;
 
-const PALETTES: [(&str, &str, &str, &str, &str, &str); 8] = [
-    (
-        "kuromi", "#0B0A0D", "#141118", "#F4EEFB", "#A99BBE", "#C9A4FF",
-    ),
-    (
-        "mono", "#FAFAFA", "#FFFFFF", "#0B0A0D", "#5C5862", "#0B0A0D",
-    ),
-    (
-        "blush", "#FDF7F5", "#FFFFFF", "#2A1A1F", "#7A5A63", "#D16B86",
-    ),
-    (
-        "sage", "#F7F8F4", "#FFFFFF", "#1F2A1A", "#5C6E54", "#6F8E5A",
-    ),
-    (
-        "ocean", "#F4F8FA", "#FFFFFF", "#0F2A33", "#4E6A75", "#1F87A6",
-    ),
-    (
-        "sunset", "#FFF7F0", "#FFFFFF", "#2A1810", "#6B4F40", "#E16B3B",
-    ),
-    (
-        "midnight", "#07090F", "#0F1422", "#EEF3FF", "#94A6C9", "#6FA4FF",
-    ),
-    (
-        "argentina",
-        "#E8F1F9",
-        "#FFFFFF",
-        "#0F2A45",
-        "#4A6680",
-        "#3A7CB8",
-    ),
-];
-
 const EMAILS: &[(&str, bool)] = &[
     ("a@b.co", true),
     ("user.name+tag@sub.example.com", true),
@@ -95,29 +63,6 @@ const EMAILS: &[(&str, bool)] = &[
 
 fn from_ip(n: usize, rq: Rq) -> Rq {
     rq.ip(&format!("10.4.{}.{}", n / 200, n % 200 + 1))
-}
-
-#[sqlx::test(migrations = "./migrations")]
-async fn every_palette_themes_the_welcome_mail(pool: PgPool) {
-    let h = Harness::new(pool);
-    for (n, (name, bg, bg_elev, text, text_dim, accent)) in PALETTES.iter().enumerate() {
-        sqlx::query(r#"DELETE FROM "BusinessData""#)
-            .execute(&h.pool)
-            .await
-            .unwrap();
-        seed_business(&h.pool, "Mi Tienda", name).await;
-        let email = format!("paleta{n}@tienda.com");
-        let body = json!({"email": email, "name": "paleta", "password": "Clave123"});
-        let reply = h
-            .send(from_ip(n, json_rq("POST", "/api/shop/register", &body)))
-            .await;
-        assert_eq!(reply.status.as_u16(), 200, "{name}: {}", reply.text());
-        let html = mail_html(h.mailer.sent().last().unwrap());
-        for color in [bg, bg_elev, text, text_dim, accent] {
-            assert!(html.contains(color), "{name}: falta {color}");
-        }
-        assert!(!html.contains("{{"), "{name}");
-    }
 }
 
 #[sqlx::test(migrations = "./migrations")]

@@ -4,8 +4,8 @@ use sqlx::PgPool;
 const BASELINE: &str = include_str!("../migrations/0001_baseline.sql");
 
 const TABLES: [&str; 22] = [
-    "BusinessBankData",
-    "BusinessData",
+    "BankAccounts",
+    "Banner",
     "Cart",
     "Categories",
     "Ciclo",
@@ -104,7 +104,7 @@ async fn empty_database_gets_the_8_enums(pool: PgPool) {
 #[sqlx::test(migrations = false)]
 async fn empty_database_registers_baseline_as_applied(pool: PgPool) {
     migrate(&pool).await.unwrap();
-    assert_eq!(applied_versions(&pool).await, vec![(1, true)]);
+    assert_eq!(applied_versions(&pool).await, vec![(1, true), (2, true)]);
 }
 
 #[sqlx::test(migrations = false)]
@@ -125,7 +125,7 @@ async fn empty_database_baseline_is_really_executed(pool: PgPool) {
 async fn migrate_twice_is_idempotent(pool: PgPool) {
     migrate(&pool).await.unwrap();
     migrate(&pool).await.unwrap();
-    assert_eq!(applied_versions(&pool).await, vec![(1, true)]);
+    assert_eq!(applied_versions(&pool).await, vec![(1, true), (2, true)]);
     assert_eq!(app_tables(&pool).await.len(), 22);
 }
 
@@ -143,7 +143,7 @@ async fn prisma_database_registers_baseline_without_running_it(pool: PgPool) {
         .await
         .unwrap();
     migrate(&pool).await.unwrap();
-    assert_eq!(applied_versions(&pool).await, vec![(1, true)]);
+    assert_eq!(applied_versions(&pool).await, vec![(1, true), (2, true)]);
     let emails: Vec<String> = sqlx::query_scalar(r#"SELECT email FROM "User""#)
         .fetch_all(&pool)
         .await
@@ -182,7 +182,7 @@ async fn prisma_database_migrate_twice_is_idempotent(pool: PgPool) {
     create_old_prisma_schema(&pool).await;
     migrate(&pool).await.unwrap();
     migrate(&pool).await.unwrap();
-    assert_eq!(applied_versions(&pool).await, vec![(1, true)]);
+    assert_eq!(applied_versions(&pool).await, vec![(1, true), (2, true)]);
 }
 
 #[sqlx::test(migrations = false)]
@@ -194,4 +194,99 @@ async fn fresh_database_records_the_embedded_checksum(pool: PgPool) {
             .await
             .unwrap();
     assert_eq!(checksum, embedded_checksum());
+}
+
+async fn insert_business(pool: &PgPool, id: &str, banner: Option<serde_json::Value>) {
+    sqlx::query(
+        r#"INSERT INTO "BusinessData" (id, name, email, phone, address, city, state, banner_config)
+           VALUES ($1, 'Tienda', 't@t.test', '1', 'Calle', 'Ciudad', 'Provincia', $2)"#,
+    )
+    .bind(id)
+    .bind(banner)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+async fn insert_bank(pool: &PgPool, id: &str, business: &str, bank: &str, alias: Option<&str>) {
+    sqlx::query(
+        r#"INSERT INTO "BusinessBankData" (id, bank_name, account_number, account_holder, "businessId", alias, cbu)
+           VALUES ($1, $2, '000-111', 'Titular', $3, $4, NULL)"#,
+    )
+    .bind(id)
+    .bind(bank)
+    .bind(business)
+    .bind(alias)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+async fn rows(pool: &PgPool, sql: &'static str) -> Vec<serde_json::Value> {
+    sqlx::query_scalar(sql).fetch_all(pool).await.unwrap()
+}
+
+const BANNER_ROWS: &str = r#"SELECT to_jsonb(b) FROM "Banner" b"#;
+const ACCOUNT_ROWS: &str = r#"SELECT to_jsonb(b) FROM "BankAccounts" b ORDER BY b."position""#;
+
+#[sqlx::test(migrations = false)]
+async fn the_banner_and_accounts_of_the_shown_business_survive_its_removal(pool: PgPool) {
+    create_old_prisma_schema(&pool).await;
+    let banner = serde_json::json!({"variant": "centered", "title_main": "Hola"});
+    insert_business(&pool, "b2", Some(serde_json::json!({"variant": "none"}))).await;
+    insert_business(&pool, "b1", Some(banner.clone())).await;
+    insert_bank(&pool, "k2", "b1", "Banco A", None).await;
+    insert_bank(&pool, "k1", "b1", "Banco Z", Some("mi.alias")).await;
+    insert_bank(&pool, "k0", "b2", "Banco ajeno", None).await;
+    migrate(&pool).await.unwrap();
+    assert_eq!(
+        rows(&pool, BANNER_ROWS).await,
+        vec![serde_json::json!({"id": 1, "config": banner})]
+    );
+    assert_eq!(
+        rows(&pool, ACCOUNT_ROWS).await,
+        vec![
+            serde_json::json!({"id": "k1", "bank_name": "Banco Z", "account_number": "000-111", "account_holder": "Titular", "alias": "mi.alias", "cbu": null, "position": 0}),
+            serde_json::json!({"id": "k2", "bank_name": "Banco A", "account_number": "000-111", "account_holder": "Titular", "alias": null, "cbu": null, "position": 1}),
+        ]
+    );
+    assert!(
+        !app_tables(&pool)
+            .await
+            .iter()
+            .any(|t| t.starts_with("Business"))
+    );
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_business_without_banner_or_accounts_migrates_to_empty_tables(pool: PgPool) {
+    create_old_prisma_schema(&pool).await;
+    insert_business(&pool, "b1", None).await;
+    insert_business(&pool, "b2", Some(serde_json::json!({"variant": "none"}))).await;
+    migrate(&pool).await.unwrap();
+    assert!(rows(&pool, BANNER_ROWS).await.is_empty());
+    assert!(rows(&pool, ACCOUNT_ROWS).await.is_empty());
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_json_null_banner_is_not_copied(pool: PgPool) {
+    create_old_prisma_schema(&pool).await;
+    insert_business(&pool, "b1", Some(serde_json::Value::Null)).await;
+    migrate(&pool).await.unwrap();
+    assert!(rows(&pool, BANNER_ROWS).await.is_empty());
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_database_accepts_a_single_banner(pool: PgPool) {
+    migrate(&pool).await.unwrap();
+    sqlx::query(r#"INSERT INTO "Banner" (config) VALUES ('{}')"#)
+        .execute(&pool)
+        .await
+        .unwrap();
+    for sql in [
+        r#"INSERT INTO "Banner" (config) VALUES ('{}')"#,
+        r#"INSERT INTO "Banner" (id, config) VALUES (2, '{}')"#,
+    ] {
+        assert!(sqlx::query(sql).execute(&pool).await.is_err(), "{sql}");
+    }
 }

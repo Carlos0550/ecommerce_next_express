@@ -1,7 +1,8 @@
 use crate::mail::Email;
 use crate::mail::templates::{new_user_html, welcome_kuromi_html};
-use crate::mail::theme::{BusinessTheme, current_year, load_theme};
+use crate::mail::theme::current_year;
 use crate::state::AppState;
+use crate::store;
 
 struct Message {
     subject: String,
@@ -14,16 +15,9 @@ async fn deliver(
     event: &'static str,
     user_id: i32,
     to: &str,
-    build: impl FnOnce(&BusinessTheme, i16) -> Message,
+    build: impl FnOnce(i16) -> Message,
 ) {
-    let theme = match load_theme(&state.db).await {
-        Ok(theme) => theme,
-        Err(error) => {
-            tracing::warn!(userId = user_id, error = %error, "{event}");
-            return;
-        }
-    };
-    let message = build(&theme, current_year(&state.config.app_tz));
+    let message = build(current_year(&state.config.app_tz));
     let email = Email {
         to: vec![to.to_string()],
         subject: message.subject,
@@ -44,14 +38,14 @@ pub async fn send_welcome(
     display_name: &str,
     password: &str,
 ) {
-    deliver(state, event, user_id, to, |theme, year| {
+    deliver(state, event, user_id, to, |year| {
         let message = format!(
             "\n        <p style=\"margin:0 0 18px; font-size:15px; line-height:1.6; color:{{{{color_text_muted}}}};\">\n        Tu contraseña de acceso es: <strong>{password}</strong>\n        </p>"
         );
         Message {
-            subject: format!("Bienvenido/a a {}", theme.business_name()),
+            subject: format!("Bienvenido/a a {}", store::NAME),
             text: format!("Hola {display_name}, tu contraseña es: {password}"),
-            html: welcome_kuromi_html(display_name, &message, theme, year),
+            html: welcome_kuromi_html(display_name, &message, year),
         }
     })
     .await;
@@ -65,7 +59,7 @@ pub async fn send_new_user(
     is_admin: bool,
     password: &str,
 ) {
-    deliver(state, "new_user_email_failed", user_id, to, |theme, year| {
+    deliver(state, "new_user_email_failed", user_id, to, |year| {
         let message = if is_admin {
             format!(
                 "<p style=\"margin:0 0 18px; font-size:15px; line-height:1.6; color:{{{{color_text_main}}}};\">\n            Fuiste invitado para administrar y gestionar todo nuestro catálogo.\n            Tu contraseña temporal es: {password}\n           </p>"
@@ -73,11 +67,10 @@ pub async fn send_new_user(
         } else {
             "<p style=\"margin:0 0 18px; font-size:15px; line-height:1.6; color:{{color_text_main}};\">\n            Desde hoy, estás listo/a para explorar todo nuestro catálogo de productos.\n           </p>".to_string()
         };
-        let business_name = theme.business_name();
         Message {
-            subject: format!("Bienvenido/a a {business_name}"),
-            text: format!("Hola {display_name}, bienvenido/a a {business_name}"),
-            html: new_user_html(display_name, &message, theme, year),
+            subject: format!("Bienvenido/a a {}", store::NAME),
+            text: format!("Hola {display_name}, bienvenido/a a {}", store::NAME),
+            html: new_user_html(display_name, &message, year),
         }
     })
     .await;

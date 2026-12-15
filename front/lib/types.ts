@@ -1,6 +1,3 @@
-// Tipos de respuesta del backend Cinnamon.
-// Alineados con prisma/schema.prisma y los controllers en backend/src/modules/*.
-
 export type UserRole = "ADMIN" | "CUSTOMER";
 
 export interface User {
@@ -139,33 +136,6 @@ export interface BannerConfig {
   image_source: BannerImageSource;
   product_ids?: number[];
   custom_images?: string[];
-}
-
-export interface Business {
-  id: number;
-  name: string;
-  email: string;
-  phone?: string;
-  address?: string;
-  city?: string;
-  state?: string;
-  type?: string;
-  description?: string;
-  business_image?: string;
-  favicon?: string;
-  hero_image?: string;
-  active_palette?:
-    | "kuromi"
-    | "mono"
-    | "blush"
-    | "sage"
-    | "ocean"
-    | "sunset"
-    | "midnight"
-    | "argentina";
-  banner_config?: BannerConfig | null;
-  bankData?: BankData[];
-  cc_vencimiento_dias?: number;
 }
 
 export interface BankData {
