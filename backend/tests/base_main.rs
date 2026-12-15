@@ -87,7 +87,7 @@ fn missing_production_config_exits_with_error_naming_the_variable() {
 }
 
 #[sqlx::test(migrations = false)]
-async fn startup_migrates_the_database_before_listening(pool: PgPool) {
+async fn startup_migrates_and_creates_the_local_admin_before_listening(pool: PgPool) {
     let occupied = TcpListener::bind("0.0.0.0:0").unwrap();
     let port = occupied.local_addr().unwrap().port();
     let dir = tempfile::tempdir().unwrap();
@@ -98,12 +98,23 @@ async fn startup_migrates_the_database_before_listening(pool: PgPool) {
             .env("DATABASE_URL", url)
             .env("JWT_SECRET", "s")
             .env("PORT", port.to_string())
+            .env("BCRYPT_SALT_ROUNDS", "4")
+            .env("LOCAL_ADMIN_EMAIL", "local@tienda.com")
+            .env("LOCAL_ADMIN_PASSWORD", "Secreta987")
+            .env("LOCAL_ADMIN_NAME", "Ana Local")
             .output()
             .unwrap()
     })
     .await
     .unwrap();
     assert_eq!(output.status.code(), Some(1), "{}", text(&output));
+    assert!(!text(&output).contains("Secreta987"), "{}", text(&output));
+    let admins: Vec<String> =
+        sqlx::query_scalar(r#"SELECT email FROM "User" WHERE role = 'ADMIN'"#)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(admins, ["local@tienda.com"]);
     let tables: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'User'",
     )
@@ -142,10 +153,18 @@ async fn production_startup_builds_resend_mailer_and_reports_bind_failure(pool: 
             .env("RUSTFS_ACCESS_KEY", "a")
             .env("RUSTFS_SECRET_KEY", "b")
             .env("RUSTFS_BUCKET", "images")
+            .env("LOCAL_ADMIN_EMAIL", "local@tienda.com")
+            .env("LOCAL_ADMIN_PASSWORD", "Secreta987")
+            .env("LOCAL_ADMIN_NAME", "Ana Local")
             .output()
             .unwrap()
     })
     .await
     .unwrap();
     assert_eq!(output.status.code(), Some(1), "{}", text(&output));
+    let users: i64 = sqlx::query_scalar(r#"SELECT count(*) FROM "User""#)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(users, 0);
 }

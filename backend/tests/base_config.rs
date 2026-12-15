@@ -28,6 +28,9 @@ const ALL_VARS: &[&str] = &[
     "RUSTFS_BUCKET",
     "RUSTFS_PUBLIC_URL",
     "TRUST_PROXY",
+    "LOCAL_ADMIN_EMAIL",
+    "LOCAL_ADMIN_PASSWORD",
+    "LOCAL_ADMIN_NAME",
 ];
 
 const DEV_MIN: &[(&str, &str)] = &[
@@ -385,4 +388,41 @@ fn rustfs_public_url_drops_trailing_slashes(#[case] raw: &'static str, #[case] e
 fn rustfs_public_url_is_optional() {
     let config = load(DEV_MIN).expect("config");
     assert_eq!(config.rustfs_public_url, None);
+}
+
+#[test]
+fn local_admin_vars_are_optional_and_blank_counts_as_absent() {
+    let blank = with(
+        DEV_MIN,
+        &[
+            ("LOCAL_ADMIN_EMAIL", " "),
+            ("LOCAL_ADMIN_PASSWORD", ""),
+            ("LOCAL_ADMIN_NAME", ""),
+        ],
+    );
+    for vars in [DEV_MIN.to_vec(), blank] {
+        let config = load(&vars).expect("config");
+        assert_eq!(config.local_admin_email, None);
+        assert_eq!(config.local_admin_password, None);
+        assert_eq!(config.local_admin_name, None);
+    }
+}
+
+#[test]
+fn local_admin_vars_are_read_keeping_the_password_verbatim() {
+    let vars = with(
+        DEV_MIN,
+        &[
+            ("LOCAL_ADMIN_EMAIL", " local@tienda.com "),
+            ("LOCAL_ADMIN_PASSWORD", " Secreta987 "),
+            ("LOCAL_ADMIN_NAME", " Ana Local "),
+        ],
+    );
+    let config = load(&vars).expect("config");
+    assert_eq!(
+        config.local_admin_email.as_deref(),
+        Some("local@tienda.com")
+    );
+    assert_eq!(config.local_admin_password.as_deref(), Some(" Secreta987 "));
+    assert_eq!(config.local_admin_name.as_deref(), Some("Ana Local"));
 }

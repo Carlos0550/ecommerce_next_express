@@ -18,6 +18,16 @@ make down                   # detener
 
 **No hace falta ningún `.env`**: el compose trae la configuración de desarrollo (Postgres, Redis y RustFS apuntan a los contenedores). `backend/.env` y `front/.env` son opcionales y se leen si existen, por ejemplo para `RESEND_API_KEY`; lo que el compose define explícitamente (base, Redis, storage) tiene prioridad. Las variables del backend están en `backend/README.md`. Para cambiar puertos o credenciales, un `.env` opcional en la raíz (`BACKEND_PORT`, `FRONTEND_PORT`, `POSTGRES_PORT`, `REDIS_PORT`, `RUSTFS_API_PORT`, `RUSTFS_CONSOLE_PORT`, `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY`, `JWT_SECRET`).
 
+**Admin local**: para que el backend cree el primer admin al levantar el stack, completá `backend/.env` (git lo ignora):
+
+```
+LOCAL_ADMIN_EMAIL=
+LOCAL_ADMIN_PASSWORD=
+LOCAL_ADMIN_NAME=
+```
+
+Solo actúa si no hay ningún admin, y nunca en producción. La contraseña necesita al menos 6 caracteres, una minúscula, una mayúscula y un número; si tiene `$` o `#`, va entre comillas simples. Si falta algo, el stack levanta igual y el motivo queda en `make logs`. Si cambiás `backend/.env` con el stack levantado, volvé a correr `make up`.
+
 | Servicio         | URL / conexión                                         |
 |------------------|--------------------------------------------------------|
 | Frontend         | http://localhost:3001                                  |
