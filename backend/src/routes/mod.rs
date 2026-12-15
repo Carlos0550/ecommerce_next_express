@@ -1,5 +1,6 @@
 pub mod auth;
-pub mod business;
+pub mod bank_accounts;
+pub mod banner;
 pub mod cart;
 pub mod cuentas_corrientes;
 pub mod docs;
@@ -26,7 +27,8 @@ pub fn router(production: bool) -> Router<AppState> {
         .merge(profile::router())
         .merge(faq::router())
         .merge(cart::router())
-        .merge(business::router())
+        .merge(banner::router())
+        .merge(bank_accounts::router())
         .merge(egresos::router())
         .merge(sales::router())
         .merge(orders::router())

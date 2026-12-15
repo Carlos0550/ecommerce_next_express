@@ -22,7 +22,9 @@ const PRINCIPAL: NavItem[] = [
 ];
 
 const CONFIG: NavItem[] = [
-  { href: "/admin/business", label: "Negocio", icon: "settings" },
+  { href: "/admin/banner", label: "Banner", icon: "image" },
+  { href: "/admin/cuentas-bancarias", label: "Cuentas bancarias", icon: "card" },
+  { href: "/admin/faq", label: "Preguntas frecuentes", icon: "help" },
 ];
 
 export function AdminShell({

@@ -169,17 +169,6 @@ pub async fn borrar(pool: &PgPool, table: &str, id: &str) {
     .unwrap();
 }
 
-pub async fn vencimiento(pool: &PgPool, dias: i32) {
-    sqlx::query(
-        r#"INSERT INTO "BusinessData" (id, name, email, phone, address, city, state, cc_vencimiento_dias)
-           VALUES ('biz1', 'Tienda', 't@t.test', '1', 'Calle', 'Rosario', 'SF', $1)"#,
-    )
-    .bind(dias)
-    .execute(pool)
-    .await
-    .unwrap();
-}
-
 pub async fn estado(pool: &PgPool, ciclo: &str) -> (String, bool) {
     sqlx::query_as(r#"SELECT estado::text, fecha_cierre IS NOT NULL FROM "Ciclo" WHERE id = $1"#)
         .bind(ciclo)

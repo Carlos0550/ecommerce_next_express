@@ -12,12 +12,6 @@ use sqlx::PgPool;
 
 const SAVE: &str = "/api/sales/save";
 const SUBJECT: &str = "Nueva venta realizada";
-const ACCENTS: [(&str, &str); 4] = [
-    ("sage", "#6F8E5A"),
-    ("ocean", "#1F87A6"),
-    ("midnight", "#6FA4FF"),
-    ("sunset", "#E16B3B"),
-];
 
 async fn save(w: &World, body: &Value) -> Reply {
     w.send_json("POST", SAVE, body).await
@@ -34,7 +28,6 @@ async fn the_sale_mail_goes_to_every_active_admin_with_subject_text_and_themed_h
     shop(&w).await;
     seed_admin(&w.h.pool, "otra@tienda.com").await;
     seed(&w.h.pool, "baja@tienda.com", "ADMIN", ADMIN_PW, false).await;
-    seed_business(&w.h.pool, "Mi Tienda", "sage").await;
     let mut body = sale_body(&["pa", "pa", "pb"]);
     body["user_sale"] = json!({"user_id": w.customer.id.to_string()});
     body["payment_method"] = json!("TARJETA");
@@ -53,8 +46,8 @@ async fn the_sale_mail_goes_to_every_active_admin_with_subject_text_and_themed_h
     );
     let html = mail_html(mail);
     assert!(html.contains(&id), "falta el id de la venta: {html}");
-    assert!(html.contains("Mi Tienda"), "{html}");
-    assert!(html.contains("#6F8E5A"), "paleta activa: {html}");
+    assert!(html.contains("Cinnamon Makeup"), "{html}");
+    assert!(html.contains("#C9A4FF"), "paleta: {html}");
     assert!(html.contains("Producto pa"), "{html}");
     assert!(html.contains("Producto pb"), "{html}");
     assert!(html.contains(&w.customer.email), "{html}");
@@ -84,34 +77,15 @@ async fn the_mail_counts_one_line_per_manual_item_and_uses_the_exact_total(pool:
 }
 
 #[sqlx::test(migrations = "./migrations")]
-async fn the_mail_without_a_business_uses_the_default_name_and_palette(pool: PgPool) {
+async fn the_mail_without_a_buyer_also_carries_the_store_name_and_palette(pool: PgPool) {
     let w = world(pool).await;
     shop(&w).await;
     saved_id(&save(&w, &sale_body(&["pa"])).await);
     let mail = wait_for_mails(&w.h, 1).await.remove(0);
     let html = mail_html(&mail);
-    assert!(html.contains("Tienda online"), "{html}");
+    assert!(html.contains("Cinnamon Makeup"), "{html}");
     assert!(html.contains("#C9A4FF"), "{html}");
     assert!(!html.contains("{{"), "{html}");
-}
-
-#[sqlx::test(migrations = "./migrations")]
-async fn each_active_palette_themes_the_sale_mail(pool: PgPool) {
-    let w = world(pool).await;
-    shop(&w).await;
-    for (n, (palette, accent)) in ACCENTS.iter().enumerate() {
-        sqlx::query(r#"DELETE FROM "BusinessData""#)
-            .execute(&w.h.pool)
-            .await
-            .unwrap();
-        let name = format!("Negocio {palette}");
-        seed_business(&w.h.pool, &name, palette).await;
-        saved_id(&save(&w, &sale_body(&["pa"])).await);
-        let mails = wait_for_mails(&w.h, n + 1).await;
-        let html = mail_html(mails.last().unwrap());
-        assert!(html.contains(accent), "{palette}: falta {accent}");
-        assert!(html.contains(&name), "{palette}: falta {name}");
-    }
 }
 
 #[sqlx::test(migrations = "./migrations")]

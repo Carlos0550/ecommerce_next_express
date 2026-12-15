@@ -1,23 +1,13 @@
 import { ImageResponse } from "next/og";
-import { fetchBusiness } from "@/lib/shop/server";
-import { BUSINESS_NAME_FALLBACK } from "@/lib/shop/constants";
+import { STORE } from "@/lib/shop/store";
 
 export const runtime = "nodejs";
 export const contentType = "image/png";
 export const size = { width: 1200, height: 630 };
 
-export async function generateImageMetadata() {
-  const b = await fetchBusiness();
-  const name = b?.name?.trim() || BUSINESS_NAME_FALLBACK;
-  return [{ contentType, size, id: "default", alt: name }];
-}
+export const alt = STORE.name;
 
-export default async function OG() {
-  const business = await fetchBusiness();
-  const name = business?.name?.trim() || BUSINESS_NAME_FALLBACK;
-  const tagline =
-    business?.description?.trim() ||
-    "Productos seleccionados con identidad propia.";
+export default function OG() {
   return new ImageResponse(
     (
       <div
@@ -36,12 +26,12 @@ export default async function OG() {
         }}
       >
         <div style={{ fontSize: 24, letterSpacing: 6, textTransform: "uppercase", color: "#c9a4ff" }}>
-          {name}
+          {STORE.name}
         </div>
         <div style={{ fontSize: 108, fontWeight: 700, lineHeight: 1, letterSpacing: -3 }}>
-          {name}
+          {STORE.name}
         </div>
-        <div style={{ fontSize: 28, color: "#a99bbe" }}>{tagline}</div>
+        <div style={{ fontSize: 28, color: "#a99bbe" }}>{STORE.description}</div>
       </div>
     ),
     size,

@@ -12,7 +12,7 @@ import { api, unwrapError } from "@/lib/api";
 import { useAuthStore, isAdmin } from "@/stores/auth.store";
 import type { AuthResponse } from "@/lib/types";
 import { BrandLogo, Icon } from "@/components/brand";
-import { useBusinessName } from "@/components/business-provider";
+import { STORE } from "@/lib/shop/store";
 import { formatARS } from "@/lib/utils";
 
 const LoginSchema = z.object({
@@ -26,7 +26,6 @@ export default function AdminLoginPage() {
   const router = useRouter();
   const setAuth = useAuthStore((s) => s.setAuth);
   const [showPw, setShowPw] = useState(false);
-  const businessName = useBusinessName();
 
   const {
     register,
@@ -104,7 +103,7 @@ export default function AdminLoginPage() {
           </div>
         </div>
         <div className="text-[11px] text-[var(--color-text-dim)]">
-          © {new Date().getFullYear()} {businessName}
+          © {new Date().getFullYear()} {STORE.name}
         </div>
       </aside>
 

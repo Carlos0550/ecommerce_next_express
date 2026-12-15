@@ -55,7 +55,7 @@ describe("interceptor de revalidación de la tienda", () => {
     ["post", "/products/draft/tmp1"],
     ["post", "/orders/3/receipt"],
     ["post", "/cart/merge"],
-    ["put", "/business/1"],
+    ["put", "/bank-accounts"],
   ] as const)("no la programa tras %s %s", async (method, url) => {
     api.defaults.adapter = responder(200, { ok: true });
     await api.request({ method, url });

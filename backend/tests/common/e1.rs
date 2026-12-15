@@ -185,18 +185,6 @@ pub async fn seed_customer(pool: &PgPool, email: &str) -> Seed {
     seed(pool, email, "CUSTOMER", CUSTOMER_PW, true).await
 }
 
-pub async fn seed_business(pool: &PgPool, name: &str, palette: &str) {
-    sqlx::query(
-        r#"INSERT INTO "BusinessData" (id, name, email, phone, address, city, state, active_palette)
-           VALUES ('biz1', $1, 'tienda@negocio.test', '1155550000', 'Calle Falsa 123', 'Rosario', 'Santa Fe', $2)"#,
-    )
-    .bind(name)
-    .bind(palette)
-    .execute(pool)
-    .await
-    .unwrap();
-}
-
 pub async fn db_hash(pool: &PgPool, id: i32) -> String {
     sqlx::query_scalar(r#"SELECT password FROM "User" WHERE id = $1"#)
         .bind(id)

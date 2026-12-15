@@ -6,7 +6,7 @@ import { MobileHeader } from "@/components/shop/mobile-header";
 import { MobileSearch } from "@/components/shop/mobile-search";
 import { Icon } from "@/components/brand";
 import {
-  fetchBusiness,
+  fetchBanner,
   fetchPublicCategories,
   fetchPublicProductsPage,
 } from "@/lib/shop/server";
@@ -15,8 +15,8 @@ export const revalidate = 10;
 const PAGE_SIZE = 24;
 
 export default async function ShopHome() {
-  const [business, categories, firstPage] = await Promise.all([
-    fetchBusiness(),
+  const [banner, categories, firstPage] = await Promise.all([
+    fetchBanner(),
     fetchPublicCategories(),
     fetchPublicProductsPage({ limit: PAGE_SIZE, page: 1 }),
   ]);
@@ -27,7 +27,7 @@ export default async function ShopHome() {
       <div className="md:hidden">
         <MobileHeader />
       </div>
-      <Hero featured={products} config={business?.banner_config} />
+      <Hero featured={products} config={banner} />
 
       <div className="mx-auto max-w-[1280px] px-4 pt-4 md:hidden md:px-10 md:pt-6">
         <MobileSearch />

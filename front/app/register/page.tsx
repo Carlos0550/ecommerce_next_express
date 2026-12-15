@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { api, unwrapError } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth.store";
 import { BrandLogo, Icon, type IconName } from "@/components/brand";
-import { useBusinessName } from "@/components/business-provider";
+import { STORE } from "@/lib/shop/store";
 import { cn } from "@/lib/utils";
 import { PasswordSchema } from "@/lib/schemas/password";
 
@@ -25,7 +25,6 @@ type Input = z.infer<typeof Schema>;
 export default function RegisterPage() {
   const router = useRouter();
   const setAuth = useAuthStore((s) => s.setAuth);
-  const businessName = useBusinessName();
   const { register, handleSubmit, formState: { errors } } = useForm<Input>({
     resolver: zodResolver(Schema),
   });
@@ -57,7 +56,7 @@ export default function RegisterPage() {
             Sumate a
             <br />
             <em className="text-[var(--color-accent)]" style={{ fontStyle: "italic" }}>
-              {businessName}.
+              {STORE.name}.
             </em>
           </h1>
           <p className="mt-4 text-[15px] leading-relaxed text-[var(--color-text-dim)]">
@@ -65,7 +64,7 @@ export default function RegisterPage() {
           </p>
         </div>
         <div className="text-[11px] text-[var(--color-text-dim)]">
-          © {new Date().getFullYear()} {businessName}
+          © {new Date().getFullYear()} {STORE.name}
         </div>
       </div>
 
