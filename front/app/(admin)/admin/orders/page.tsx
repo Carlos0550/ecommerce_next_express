@@ -45,6 +45,12 @@ type AdminOrder = {
   buyer_postal_code?: string | null;
   buyer_province?: string | null;
   transfer_receipt_path?: string | null;
+  delivery?: {
+    name: string;
+    kind: "pickup" | "shipping";
+    pricing: "free" | "fixed" | "arrange";
+    cost: string | number;
+  } | null;
   saleId?: string | null;
   created_at: string;
   items: ItemSnapshot[];
@@ -97,6 +103,17 @@ const STATUS_COLOR: Record<OrderStatus, string> = {
   CANCELLED: "var(--color-danger)",
   REFUNDED: "var(--color-text-dim)",
 };
+
+function deliveryCostLabel(d: NonNullable<AdminOrder["delivery"]>): string {
+  if (d.pricing === "arrange") return "A coordinar";
+  const cost = Number(d.cost);
+  return cost > 0 ? formatARS(cost) : "Gratis";
+}
+
+function orderSubtotal(o: AdminOrder): number {
+  if (o.subtotal != null && o.subtotal !== "") return Number(o.subtotal);
+  return Number(o.total) - Number(o.delivery?.cost ?? 0);
+}
 
 const STATUS_LABEL: Record<OrderStatus, string> = Object.fromEntries(
   STATUS_OPTIONS.map((s) => [s.id, s.label])
@@ -304,7 +321,7 @@ export default function AdminOrdersPage() {
         </div>
       )}
 
-      <div className="grid gap-3.5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
         {orders.map((o) => {
           const color = STATUS_COLOR[o.status];
           const label = STATUS_LABEL[o.status] ?? o.status;
@@ -317,7 +334,7 @@ export default function AdminOrdersPage() {
             <div
               key={o.id}
               className={cn(
-                "rounded-2xl border bg-[var(--color-bg-card)] p-4 transition",
+                "min-w-0 rounded-2xl border bg-[var(--color-bg-card)] p-4 transition",
                 checked
                   ? "border-[var(--color-accent)] bg-[color-mix(in_srgb,var(--color-accent)_6%,var(--color-bg-card))]"
                   : "border-[var(--color-border)]"
@@ -333,7 +350,7 @@ export default function AdminOrdersPage() {
                       aria-label={`Seleccionar ${o.id}`}
                       className="h-3.5 w-3.5 cursor-pointer accent-[var(--color-accent)]"
                     />
-                    <span className="font-grotesk text-[15px] font-semibold text-[var(--color-text)]">
+                    <span className="min-w-0 break-all font-grotesk text-[15px] font-semibold text-[var(--color-text)]">
                       #{o.id}
                     </span>
                     <span
@@ -356,12 +373,17 @@ export default function AdminOrdersPage() {
                     {o.payment_method}
                   </div>
                 </div>
-                <div className="text-right">
+                <div className="shrink-0 text-right">
                   <div className="font-grotesk text-[16px] font-semibold text-[var(--color-text)]">
                     {formatARS(Number(o.total))}
                   </div>
-                  {o.saleId && (
+                  {o.delivery && (
                     <div className="text-[10px] text-[var(--color-text-dim)]">
+                      subtotal {formatARS(orderSubtotal(o))}
+                    </div>
+                  )}
+                  {o.saleId && (
+                    <div className="max-w-[9rem] break-all text-[10px] text-[var(--color-text-dim)]">
                       venta #{o.saleId}
                     </div>
                   )}
@@ -379,15 +401,27 @@ export default function AdminOrdersPage() {
                   value={o.buyer_email ?? o.user?.email ?? "—"}
                 />
                 <Field label="Teléfono" value={o.buyer_phone ?? "—"} />
-                <Field
-                  label="Dirección"
-                  value={o.buyer_street ?? "—"}
-                  className="md:col-span-2"
-                />
-                <Field label="Ciudad" value={o.buyer_city ?? "—"} />
-                <Field label="Código postal" value={o.buyer_postal_code ?? "—"} />
-                {o.buyer_province && (
-                  <Field label="Provincia" value={o.buyer_province} />
+                {o.delivery?.kind !== "pickup" && (
+                  <>
+                    <Field
+                      label="Dirección"
+                      value={o.buyer_street ?? "—"}
+                      className="md:col-span-2"
+                    />
+                    <Field label="Ciudad" value={o.buyer_city ?? "—"} />
+                    <Field label="Código postal" value={o.buyer_postal_code ?? "—"} />
+                    {o.buyer_province && (
+                      <Field label="Provincia" value={o.buyer_province} />
+                    )}
+                  </>
+                )}
+                {o.delivery && (
+                  <Field
+                    label="Entrega"
+                    value={`${o.delivery.name} · ${deliveryCostLabel(o.delivery)}`}
+                    className="col-span-2 md:col-span-3"
+                    wrap
+                  />
                 )}
               </div>
 
@@ -524,6 +558,24 @@ export default function AdminOrdersPage() {
               </div>
             )}
           </div>
+          {itemsTarget?.delivery && (
+            <div className="mt-1 flex flex-col gap-1 border-t border-[var(--color-border)] pt-3 text-[13px]">
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--color-text-dim)]">Subtotal</span>
+                <span className="text-[var(--color-text)]">
+                  {formatARS(orderSubtotal(itemsTarget))}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--color-text-dim)]">
+                  Entrega: {itemsTarget.delivery.name}
+                </span>
+                <span className="text-[var(--color-text)]">
+                  {deliveryCostLabel(itemsTarget.delivery)}
+                </span>
+              </div>
+            </div>
+          )}
           <div className="mt-1 flex items-center justify-between border-t border-[var(--color-border)] pt-3 text-[13px]">
             <span className="text-[var(--color-text-dim)]">Total</span>
             <span className="font-grotesk font-semibold text-[var(--color-text)]">
@@ -541,11 +593,13 @@ function Field({
   value,
   emphasis,
   className,
+  wrap,
 }: {
   label: string;
   value: string;
   emphasis?: boolean;
   className?: string;
+  wrap?: boolean;
 }) {
   return (
     <div className={cn("min-w-0", className)}>
@@ -554,7 +608,7 @@ function Field({
       </div>
       <div
         className={cn(
-          "truncate",
+          wrap ? "break-words" : "truncate",
           emphasis
             ? "font-medium text-[var(--color-text)]"
             : "text-[var(--color-text-dim)]"

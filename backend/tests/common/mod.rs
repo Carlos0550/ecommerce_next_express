@@ -41,6 +41,7 @@ pub mod e4;
 pub mod e5;
 pub mod e6;
 pub mod e7;
+pub mod e8;
 
 pub struct MemStorage {
     objects: Mutex<HashMap<String, (Vec<u8>, String)>>,

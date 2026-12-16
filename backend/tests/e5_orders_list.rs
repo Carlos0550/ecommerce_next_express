@@ -7,7 +7,7 @@ use common::*;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-const MINE_KEYS: [&str; 9] = [
+const MINE_KEYS: [&str; 10] = [
     "id",
     "items",
     "total",
@@ -17,6 +17,7 @@ const MINE_KEYS: [&str; 9] = [
     "transfer_receipt_path",
     "created_at",
     "createdAt",
+    "delivery",
 ];
 
 type PageCase = (&'static str, Vec<&'static str>, Value, i64, bool, bool);
@@ -79,6 +80,7 @@ async fn customers_list_only_their_orders_newest_first(pool: PgPool) {
                 "transfer_receipt_path": "receipt-o2-1",
                 "created_at": "2025-03-04T10:02:00.000Z",
                 "createdAt": "2025-03-04T10:02:00.000Z",
+                "delivery": null,
             })
         );
     }
@@ -254,6 +256,7 @@ async fn admins_see_every_order_with_user_and_sale(pool: PgPool) {
             "buyer_city": null,
             "buyer_postal_code": null,
             "buyer_province": null,
+            "delivery": null,
             "user": {"id": w.customer.id, "name": "ana", "email": "ana@tienda.com"},
             "sale": {"id": "saleABC", "source": "WEB", "payment_method": "QR"},
         })

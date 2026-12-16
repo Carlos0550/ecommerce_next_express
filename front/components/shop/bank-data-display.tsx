@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Icon } from "@/components/brand";
+import { ShopIcon } from "@/components/shop/shop-icon";
 import type { BankData } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 type Props = {
   accounts: BankData[] | null | undefined;
@@ -12,63 +11,37 @@ type Props = {
 
 export function BankDataDisplay({ accounts }: Props) {
   const list = (accounts ?? []).filter(
-    (a) => a.bank_name || a.account_holder || a.account_number || a.cbu || a.alias
+    (a) => a.bank_name || a.account_holder || a.account_number || a.cbu || a.alias,
   );
 
   if (list.length === 0) {
     return (
-      <div className="mt-4 rounded-xl border border-dashed border-[var(--color-border-strong)] bg-[var(--color-bg-input)] p-4 text-[12px] text-[var(--color-text-dim)]">
+      <div className="aviso-carga">
         El negocio aún no cargó datos bancarios. Elegí otro método o contactanos.
       </div>
     );
   }
 
   return (
-    <div className="mt-4 flex flex-col gap-3">
-      <div className="text-[11px] font-semibold uppercase tracking-[1px] text-[var(--color-text-dim)]">
-        Datos para transferencia
-      </div>
+    <div className="banc-caja">
+      <div className="banc-tit">Datos para transferencia</div>
       {list.map((a, i) => (
-        <div
-          key={a.id ?? i}
-          className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-input)] p-4"
-        >
-          <div className="mb-2 flex items-center justify-between">
-            <div className="text-[13px] font-semibold text-[var(--color-text)]">
-              {a.bank_name || "Banco"}
-            </div>
-            {a.account_holder && (
-              <div className="text-[11px] text-[var(--color-text-dim)]">
-                {a.account_holder}
-              </div>
-            )}
-          </div>
-          <div className="grid gap-2">
-            {a.cbu && <BankRow label="CBU" value={a.cbu} mono />}
-            {a.alias && <BankRow label="Alias" value={a.alias} mono />}
-            {a.account_number && (
-              <BankRow label="Nº cuenta" value={a.account_number} mono />
-            )}
-          </div>
+        <div className="banc" key={a.id ?? i}>
+          <BankRow label="Banco" value={a.bank_name || "Banco"} />
+          {a.account_holder && <BankRow label="Titular" value={a.account_holder} />}
+          {a.cbu && <BankRow label="CBU" value={a.cbu} copy />}
+          {a.alias && <BankRow label="Alias" value={a.alias} copy />}
+          {a.account_number && <BankRow label="Nº cuenta" value={a.account_number} copy />}
         </div>
       ))}
-      <p className="text-[11px] leading-relaxed text-[var(--color-text-dim)]">
-        Realizá la transferencia y confirmá tu pedido. Te contactaremos para
-        verificar el comprobante.
+      <p className="nota-banc">
+        Realizá la transferencia y confirmá tu pedido. Te contactaremos para verificar el comprobante.
       </p>
     </div>
   );
 }
 
-function BankRow({
-  label,
-  value,
-  mono,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
+function BankRow({ label, value, copy }: { label: string; value: string; copy?: boolean }) {
   const [copied, setCopied] = useState(false);
 
   const onCopy = async () => {
@@ -83,28 +56,15 @@ function BankRow({
   };
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg bg-[var(--color-bg-card)] px-3 py-2">
-      <div className="min-w-0 flex-1">
-        <div className="text-[10px] font-semibold uppercase tracking-[0.5px] text-[var(--color-text-dim)]">
-          {label}
-        </div>
-        <div
-          className={cn(
-            "truncate text-[13px] text-[var(--color-text)]",
-            mono && "font-mono"
-          )}
-        >
-          {value}
-        </div>
-      </div>
-      <button
-        type="button"
-        onClick={onCopy}
-        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-2.5 text-[11px] font-semibold text-[var(--color-text-dim)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
-      >
-        <Icon name={copied ? "check" : "copy"} size={12} />
-        {copied ? "Copiado" : "Copiar"}
-      </button>
+    <div>
+      <span>{label}</span>
+      <b>{value}</b>
+      {copy && (
+        <button type="button" className="copiar" onClick={onCopy} aria-label={`Copiar ${label}`}>
+          <ShopIcon name={copied ? "check" : "copy"} className="chico" />
+          {copied ? "Copiado" : "Copiar"}
+        </button>
+      )}
     </div>
   );
 }

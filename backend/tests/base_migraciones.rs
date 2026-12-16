@@ -3,7 +3,7 @@ use sqlx::PgPool;
 
 const BASELINE: &str = include_str!("../migrations/0001_baseline.sql");
 
-const TABLES: [&str; 22] = [
+const TABLES: [&str; 24] = [
     "BankAccounts",
     "Banner",
     "Cart",
@@ -11,6 +11,7 @@ const TABLES: [&str; 22] = [
     "Ciclo",
     "ClienteCC",
     "CuentaCorriente",
+    "DeliveryOptions",
     "DeudaCC",
     "Egresos",
     "EgresosCategories",
@@ -22,6 +23,7 @@ const TABLES: [&str; 22] = [
     "ProcessedMessage",
     "Products",
     "Sales",
+    "StoreSettings",
     "User",
     "WhatsAppAlbumBuffer",
     "WhatsAppSession",
@@ -86,7 +88,7 @@ fn embedded_checksum() -> Vec<u8> {
 }
 
 #[sqlx::test(migrations = false)]
-async fn empty_database_gets_the_22_tables(pool: PgPool) {
+async fn empty_database_gets_the_24_tables(pool: PgPool) {
     migrate(&pool).await.unwrap();
     let mut expected: Vec<String> = TABLES.iter().map(|t| t.to_string()).collect();
     expected.sort();
@@ -104,7 +106,10 @@ async fn empty_database_gets_the_8_enums(pool: PgPool) {
 #[sqlx::test(migrations = false)]
 async fn empty_database_registers_baseline_as_applied(pool: PgPool) {
     migrate(&pool).await.unwrap();
-    assert_eq!(applied_versions(&pool).await, vec![(1, true), (2, true)]);
+    assert_eq!(
+        applied_versions(&pool).await,
+        vec![(1, true), (2, true), (3, true)]
+    );
 }
 
 #[sqlx::test(migrations = false)]
@@ -125,8 +130,11 @@ async fn empty_database_baseline_is_really_executed(pool: PgPool) {
 async fn migrate_twice_is_idempotent(pool: PgPool) {
     migrate(&pool).await.unwrap();
     migrate(&pool).await.unwrap();
-    assert_eq!(applied_versions(&pool).await, vec![(1, true), (2, true)]);
-    assert_eq!(app_tables(&pool).await.len(), 22);
+    assert_eq!(
+        applied_versions(&pool).await,
+        vec![(1, true), (2, true), (3, true)]
+    );
+    assert_eq!(app_tables(&pool).await.len(), 24);
 }
 
 #[sqlx::test(migrations = false)]
@@ -143,7 +151,10 @@ async fn prisma_database_registers_baseline_without_running_it(pool: PgPool) {
         .await
         .unwrap();
     migrate(&pool).await.unwrap();
-    assert_eq!(applied_versions(&pool).await, vec![(1, true), (2, true)]);
+    assert_eq!(
+        applied_versions(&pool).await,
+        vec![(1, true), (2, true), (3, true)]
+    );
     let emails: Vec<String> = sqlx::query_scalar(r#"SELECT email FROM "User""#)
         .fetch_all(&pool)
         .await
@@ -173,7 +184,7 @@ async fn prisma_database_keeps_its_prisma_table_and_schema(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(prisma, 1);
-    assert_eq!(app_tables(&pool).await.len(), 22);
+    assert_eq!(app_tables(&pool).await.len(), 24);
     assert_eq!(enums(&pool).await.len(), 8);
 }
 
@@ -182,7 +193,10 @@ async fn prisma_database_migrate_twice_is_idempotent(pool: PgPool) {
     create_old_prisma_schema(&pool).await;
     migrate(&pool).await.unwrap();
     migrate(&pool).await.unwrap();
-    assert_eq!(applied_versions(&pool).await, vec![(1, true), (2, true)]);
+    assert_eq!(
+        applied_versions(&pool).await,
+        vec![(1, true), (2, true), (3, true)]
+    );
 }
 
 #[sqlx::test(migrations = false)]

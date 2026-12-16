@@ -14,7 +14,7 @@ pub const MINE: &str = "/api/orders/";
 pub const ADMIN_LIST: &str = "/api/orders/admin";
 pub const FORBIDDEN_MESSAGE: &str = "No tenés permiso para realizar esta acción";
 pub const ORDER_NOT_FOUND: &str = "Pedido no encontrado";
-pub const ROW_KEYS: [&str; 17] = [
+pub const ROW_KEYS: [&str; 18] = [
     "id",
     "userId",
     "items",
@@ -32,6 +32,7 @@ pub const ROW_KEYS: [&str; 17] = [
     "buyer_city",
     "buyer_postal_code",
     "buyer_province",
+    "delivery",
 ];
 pub const STATUSES: [&str; 7] = [
     "PENDING",
@@ -72,8 +73,31 @@ pub fn create_rq_as(token: &str, body: &Value) -> Rq {
     super::e1::authed_json("POST", CREATE, token, body)
 }
 
+pub const DEFAULT_DELIVERY: &str = "Envío en la zona";
+
+pub async fn delivery_id(pool: &PgPool, name: &str) -> String {
+    sqlx::query_scalar(r#"SELECT id FROM "DeliveryOptions" WHERE name = $1"#)
+        .bind(name)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+pub async fn with_delivery(h: &Harness, body: &Value) -> Value {
+    let mut body = body.clone();
+    if body.get("delivery_option_id").is_none() {
+        body["delivery_option_id"] = json!(delivery_id(&h.pool, DEFAULT_DELIVERY).await);
+    }
+    body
+}
+
 pub async fn create(h: &Harness, body: &Value) -> Reply {
-    h.send(create_rq(body)).await
+    h.send(create_rq(&with_delivery(h, body).await)).await
+}
+
+pub async fn create_as(h: &Harness, token: &str, body: &Value) -> Reply {
+    h.send(create_rq_as(token, &with_delivery(h, body).await))
+        .await
 }
 
 pub fn created_id(reply: &Reply) -> String {

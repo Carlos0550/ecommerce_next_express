@@ -1,6 +1,5 @@
 pub mod auth;
 pub mod bank_accounts;
-pub mod banner;
 pub mod cart;
 pub mod cuentas_corrientes;
 pub mod docs;
@@ -12,6 +11,7 @@ pub mod products;
 pub mod profile;
 pub mod sales;
 pub mod storage;
+pub mod store;
 pub mod users;
 
 use axum::Router;
@@ -27,7 +27,7 @@ pub fn router(production: bool) -> Router<AppState> {
         .merge(profile::router())
         .merge(faq::router())
         .merge(cart::router())
-        .merge(banner::router())
+        .merge(store::router())
         .merge(bank_accounts::router())
         .merge(egresos::router())
         .merge(sales::router())

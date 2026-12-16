@@ -40,6 +40,7 @@ async fn create(
     user: MaybeUser,
     OptionalJson(body): OptionalJson,
 ) -> Reply {
+    orders::ensure_open(&state).await?;
     let input = orders::parse_create(body.as_ref())?;
     let user_id = user.0.map(|user| user.id);
     Ok(Json(orders::create(&state, user_id, input).await?))
