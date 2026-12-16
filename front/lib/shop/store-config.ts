@@ -30,6 +30,7 @@ export type BenefitIcon =
   | "star";
 
 export type StoreBanner = {
+  enabled: boolean;
   eyebrow: string;
   title_main: string;
   title_accent: string;
@@ -104,13 +105,14 @@ export const DEFAULT_STORE: Store = {
   palette: "rosa",
   announcement: { enabled: false, text: "", link: null },
   banner: {
+    enabled: true,
     eyebrow: "Nueva colección",
     title_main: "Tu color,",
     title_accent: "a tu manera.",
     subtitle: "Labiales, bases, skincare y accesorios elegidos uno por uno.",
     cta_label: "Ver novedades",
     cta_href: "/categoria",
-    image: "scene:banner",
+    image: "",
   },
   sections: [
     {

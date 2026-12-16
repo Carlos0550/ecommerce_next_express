@@ -701,6 +701,30 @@ describe("Banner del inicio", () => {
     });
   });
 
+  it("se puede quitar del inicio conservando los textos", async () => {
+    const { put, user } = montar();
+    await irA(user, "Inicio");
+    const mostrar = screen.getByRole("switch", { name: "Mostrar el banner" });
+    expect(mostrar).toHaveAttribute("aria-checked", "true");
+    await user.click(mostrar);
+    expect(screen.getByRole("textbox", { name: /^Título, primera parte/ })).toHaveValue(DEFAULT_STORE.banner.title_main);
+    await user.click(guardar());
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    expect(enviado(put).banner).toEqual({ ...DEFAULT_STORE.banner, enabled: false });
+  });
+
+  it("apagado se guarda aunque el título esté vacío, prendido no", async () => {
+    const { put, user } = montar();
+    await irA(user, "Inicio");
+    await user.clear(screen.getByRole("textbox", { name: /^Título, primera parte/ }));
+    await user.click(guardar());
+    expect(put).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("switch", { name: "Mostrar el banner" }));
+    await user.click(guardar());
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    expect(enviado(put).banner).toMatchObject({ enabled: false, title_main: "" });
+  });
+
   it("un botón con texto y sin enlace no valida", async () => {
     const { put, user } = montar();
     await irA(user, "Inicio");
@@ -1144,11 +1168,10 @@ describe("Bloques del inicio", () => {
 describe("Imágenes", () => {
   async function abrirSelector(user: User) {
     await irA(user, "Inicio");
-    await user.click(screen.getByRole("button", { name: "Cambiar" }));
   }
 
   const subir = (user: User, nombre = "foto.png", tipo = "image/png") =>
-    user.upload(screen.getByLabelText("Imagen del banner: elegir archivo"), new File(["x"], nombre, { type: tipo }));
+    user.upload(screen.getByLabelText("Foto del banner: elegir archivo"), new File(["x"], nombre, { type: tipo }));
 
   it("subir una imagen llama a POST /store/image y usa la URL", async () => {
     const { post, put, user } = montar();
@@ -1204,7 +1227,7 @@ describe("Imágenes", () => {
   it("un archivo que no es imagen no se sube", async () => {
     const { post, user } = montar();
     await abrirSelector(user);
-    fireEvent.change(screen.getByLabelText("Imagen del banner: elegir archivo"), {
+    fireEvent.change(screen.getByLabelText("Foto del banner: elegir archivo"), {
       target: { files: [new File(["x"], "doc.pdf", { type: "application/pdf" })] },
     });
     expect(await screen.findByText(/No se pudo subir doc\.pdf/)).toBeInTheDocument();
@@ -1222,20 +1245,22 @@ describe("Imágenes", () => {
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
   });
 
-  it("elegir una ilustrada pone scene:<id> y cierra el selector", async () => {
-    const { put, user } = montar();
-    await abrirSelector(user);
-    await user.click(screen.getByRole("button", { name: "Crema" }));
-    expect(screen.getByRole("button", { name: "Cambiar" })).toBeInTheDocument();
-    await user.click(guardar());
-    await waitFor(() => expect(put).toHaveBeenCalled());
-    expect(enviado(put).banner.image).toBe("scene:crema");
+  it("el banner no ofrece ilustraciones", async () => {
+    const { user } = montar();
+    await irA(user, "Inicio");
+    expect(screen.queryByRole("group", { name: /ilustraciones/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Crema" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cambiar" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Subir una foto" })).toBeInTheDocument();
   });
 
-  it("ofrece las 12 ilustradas", async () => {
+  it("las secciones siguen ofreciendo las 12 ilustradas", async () => {
     const { user } = montar();
-    await abrirSelector(user);
-    const grupo = within(screen.getByRole("group", { name: "Imagen del banner: ilustraciones" }));
+    await irA(user, "Inicio");
+    await user.click(screen.getByRole("button", { name: "Agregar sección" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Imagen con texto/ }));
+    await user.click(await screen.findByRole("button", { name: "Cambiar" }));
+    const grupo = within(screen.getByRole("group", { name: "Imagen: ilustraciones" }));
     expect(grupo.getAllByRole("button")).toHaveLength(12);
   });
 
@@ -1245,14 +1270,25 @@ describe("Imágenes", () => {
     expect(screen.getByText("Imagen subida")).toBeInTheDocument();
   });
 
-  it("sin imagen marca el campo al guardar", async () => {
-    const { put, user } = montar(guardada({ banner: { ...DEFAULT_STORE.banner, image: "" } }));
+  it("quitar la foto deja el banner solo con texto", async () => {
+    const { put, user } = montar(guardada({ banner: { ...DEFAULT_STORE.banner, image: "https://cdn/foto.png" } }));
     await irA(user, "Inicio");
-    expect(screen.getByText("Sin imagen")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Cambiar" }));
-    await user.click(screen.getByRole("button", { name: "Crema" }));
+    await user.click(screen.getByRole("button", { name: "Quitar foto" }));
+    expect(screen.getByText("Sin foto")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Quitar foto" })).not.toBeInTheDocument();
     await user.click(guardar());
     await waitFor(() => expect(put).toHaveBeenCalled());
+    expect(enviado(put).banner.image).toBe("");
+  });
+
+  it("sin foto el banner se guarda igual", async () => {
+    const { put, user } = montar(guardada({ banner: { ...DEFAULT_STORE.banner, image: "" } }));
+    await irA(user, "Inicio");
+    expect(screen.getByText("Sin foto")).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: /^Texto chico/ }), " X");
+    await user.click(guardar());
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    expect(enviado(put).banner.image).toBe("");
   });
 });
 

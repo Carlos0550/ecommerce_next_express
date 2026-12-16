@@ -18,13 +18,14 @@ const seccion = (id: string, type: string, data: Record<string, unknown>, hidden
 const tienda = (sections: Store["sections"]): Store => ({
   ...DEFAULT_STORE,
   banner: {
+    enabled: true,
     eyebrow: "Nueva colección",
     title_main: "Tu color,",
     title_accent: "a tu manera.",
     subtitle: "Labiales y más",
     cta_label: "Ver novedades",
     cta_href: "/categoria",
-    image: "scene:banner",
+    image: "",
   },
   sections,
 });
@@ -40,6 +41,36 @@ describe("HomeView", () => {
     expect(screen.getByText(/Tu color,/)).toBeInTheDocument();
     expect(screen.getByText(/a tu manera\./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ver novedades" })).toHaveAttribute("href", "/categoria");
+  });
+
+  const conBanner = (banner: Partial<Store["banner"]>) => {
+    const store = tienda([seccion("a", "text", { title: "Primera", body: "x", cta_label: "", cta_href: "" })]);
+    store.banner = { ...store.banner, ...banner };
+    return renderConProviders(<HomeView store={store} categories={[]} products={{}} />);
+  };
+
+  it.each(["", "scene:banner", "scene:crema"])("con la imagen %j el banner es solo texto", (image) => {
+    conBanner({ image });
+    const portada = screen.getByRole("region", { name: "Portada" });
+    expect(portada).toHaveClass("hero-texto");
+    expect(within(portada).getByRole("heading", { level: 1 })).toHaveTextContent("Tu color,");
+    expect(within(portada).queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("con una foto subida la muestra al lado del texto", () => {
+    conBanner({ image: "https://cdn.test/foto.png" });
+    const portada = screen.getByRole("region", { name: "Portada" });
+    expect(portada).not.toHaveClass("hero-texto");
+    expect(within(portada).getByRole("img", { name: "Portada de Cinnamon" })).toBeInTheDocument();
+  });
+
+  it("apagado no se dibuja nada del banner y siguen las secciones", () => {
+    conBanner({ enabled: false, image: "https://cdn.test/foto.png" });
+    expect(screen.queryByRole("region", { name: "Portada" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tu color,/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ver novedades" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Cinnamon");
+    expect(titulos()).toContain("Primera");
   });
 
   it("dibuja las secciones en el orden recibido", () => {

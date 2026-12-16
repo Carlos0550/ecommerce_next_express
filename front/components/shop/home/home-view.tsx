@@ -4,7 +4,7 @@ import { ProductCard } from "@/components/shop/product-card";
 import { SafeLink } from "@/components/shop/safe-link";
 import { ShopIcon, type ShopIconName } from "@/components/shop/shop-icon";
 import { storageUrl } from "@/lib/api";
-import { assignCategoryScenes, isSafeHref, type Store, type StoreSection } from "@/lib/shop/store-config";
+import { assignCategoryScenes, isSafeHref, sceneFrom, type Store, type StoreSection } from "@/lib/shop/store-config";
 import type { Category, Product } from "@/lib/types";
 
 const BENEFIT_ICONS: Record<string, ShopIconName> = {
@@ -42,8 +42,9 @@ function Cta({
 }
 
 function Banner({ banner }: { banner: Store["banner"] }) {
+  const photo = banner.image && sceneFrom(banner.image) === null ? banner.image : null;
   return (
-    <section className="hero" aria-label="Portada">
+    <section className={photo ? "hero" : "hero hero-texto"} aria-label="Portada">
       <div className="hero-txt sobre-bloque">
         {banner.eyebrow && <p className="hero-eyebrow caps">{banner.eyebrow}</p>}
         <h1>
@@ -53,9 +54,11 @@ function Banner({ banner }: { banner: Store["banner"] }) {
         {banner.subtitle && <p className="bajada">{banner.subtitle}</p>}
         <Cta label={banner.cta_label} href={banner.cta_href} className="btn sobre" arrow />
       </div>
-      <div className="hero-img">
-        <Scene image={banner.image} alt="Portada de Cinnamon" />
-      </div>
+      {photo && (
+        <div className="hero-img">
+          <Photo src={photo} alt="Portada de Cinnamon" />
+        </div>
+      )}
     </section>
   );
 }
@@ -231,7 +234,11 @@ export function HomeView({
 }) {
   return (
     <>
-      <Banner banner={store.banner} />
+      {store.banner.enabled === false ? (
+        <h1 className="solo-lectores">Cinnamon</h1>
+      ) : (
+        <Banner banner={store.banner} />
+      )}
       {store.sections
         .filter((s) => !s.hidden)
         .map((s) => (

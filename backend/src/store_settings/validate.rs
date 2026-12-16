@@ -99,9 +99,13 @@ pub fn valid_link(link: &str) -> bool {
 }
 
 fn valid_image(image: &str) -> bool {
-    if let Some(scene) = image.strip_prefix("scene:") {
-        return SCENES.contains(&scene);
+    match image.strip_prefix("scene:") {
+        Some(scene) => SCENES.contains(&scene),
+        None => valid_photo(image),
     }
+}
+
+fn valid_photo(image: &str) -> bool {
     let lower = image.to_ascii_lowercase();
     (lower.starts_with("https://") || lower.starts_with("http://"))
         && !image.chars().any(|c| c.is_control() || c.is_whitespace())
@@ -148,6 +152,14 @@ impl Check<'_> {
     fn image(&mut self, map: &Map<String, Value>, path: &str, key: &str) -> String {
         let text = self.required(map, path, key, usize::MAX);
         if !text.is_empty() && !valid_image(&text) {
+            self.issue(&join(path, key), "Imagen inválida");
+        }
+        text
+    }
+
+    fn optional_photo(&mut self, map: &Map<String, Value>, path: &str, key: &str) -> String {
+        let text = self.text(map, path, key, usize::MAX);
+        if !text.is_empty() && !valid_photo(&text) {
             self.issue(&join(path, key), "Imagen inválida");
         }
         text
@@ -277,15 +289,21 @@ impl Check<'_> {
         let Some(map) = self.object(value, path) else {
             return Value::Null;
         };
+        let enabled = self.flag(map, path, "enabled", Some(true));
         let eyebrow = self.text(map, path, "eyebrow", MAX_EYEBROW);
-        let title_main = self.required(map, path, "title_main", MAX_TITLE);
+        let title_main = if enabled {
+            self.required(map, path, "title_main", MAX_TITLE)
+        } else {
+            self.text(map, path, "title_main", MAX_TITLE)
+        };
         let title_accent = self.text(map, path, "title_accent", MAX_TITLE);
         let subtitle = self.text(map, path, "subtitle", MAX_BODY);
         let cta_label = self.text(map, path, "cta_label", MAX_LABEL);
         let cta_href = self.link(map, path, "cta_href");
         self.button(path, &cta_label, &cta_href, "cta_href");
-        let image = self.image(map, path, "image");
+        let image = self.optional_photo(map, path, "image");
         json!({
+            "enabled": enabled,
             "eyebrow": eyebrow,
             "title_main": title_main,
             "title_accent": title_accent,
