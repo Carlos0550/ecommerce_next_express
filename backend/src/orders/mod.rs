@@ -13,6 +13,7 @@ use crate::error::AppError;
 use crate::sales::money;
 use crate::sales::{self, SaleItem, SaveSale, TIMESTAMP};
 use crate::state::AppState;
+use crate::store_settings::{self, Delivery};
 
 pub const STATUSES: [&str; 7] = [
     "PENDING",
@@ -45,6 +46,8 @@ pub struct CreateOrder {
     pub items: Vec<CreateItem>,
     pub payment_method: String,
     pub customer: Customer,
+    pub delivery_option_id: Option<String>,
+    pub expected_total: Option<f64>,
 }
 
 pub fn order_not_found() -> AppError {
@@ -69,6 +72,37 @@ pub fn receipt_upload_failed() -> AppError {
 
 fn invalid_customer_data() -> AppError {
     AppError::bad_request("invalid_customer_data", "Datos del cliente inválidos")
+}
+
+pub fn store_closed() -> AppError {
+    AppError::conflict("store_closed", "Tienda por el momento no disponible")
+}
+
+fn delivery_unavailable() -> AppError {
+    AppError::conflict(
+        "delivery_unavailable",
+        "Esa forma de entrega ya no está disponible. Elegí otra.",
+    )
+}
+
+fn total_changed(subtotal: Decimal, cost: Decimal, total: Decimal) -> AppError {
+    AppError::conflict(
+        "total_changed",
+        "El total cambió. Revisá tu pedido antes de confirmar.",
+    )
+    .with_details(json!({
+        "subtotal": money::decimal_number(subtotal),
+        "delivery_cost": money::decimal_number(cost),
+        "total": money::decimal_number(total),
+    }))
+}
+
+pub async fn ensure_open(state: &AppState) -> Result<(), AppError> {
+    if store_settings::is_visible(&state.db).await? {
+        Ok(())
+    } else {
+        Err(store_closed())
+    }
 }
 
 fn invalid_products(missing: Vec<String>) -> AppError {
@@ -169,19 +203,54 @@ pub fn parse_create(body: Option<&Value>) -> Result<CreateOrder, AppError> {
         city: get("city"),
         province: optional_text(field(customer, "province")),
     };
-    if utf16_len(&customer.name) < 2
-        || !is_buyer_email(&customer.email)
-        || utf16_len(&customer.street) < 3
-        || utf16_len(&customer.city) < 2
-        || utf16_len(&customer.postal_code) < 3
-    {
+    if utf16_len(&customer.name) < 2 || !is_buyer_email(&customer.email) {
         return Err(invalid_customer_data());
     }
+    let delivery_option_id = optional_text(field(body, "delivery_option_id"));
+    let expected_total = match field(body, "expected_total") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(to_number(value)),
+    };
     Ok(CreateOrder {
         items: parsed,
         payment_method,
         customer,
+        delivery_option_id,
+        expected_total,
     })
+}
+
+struct Chosen {
+    name: String,
+    kind: String,
+    delivery: Option<Delivery>,
+}
+
+async fn choose_delivery(state: &AppState, id: Option<&str>) -> Result<Chosen, AppError> {
+    let active = store_settings::active_deliveries(&state.db).await?;
+    if active.is_empty() {
+        return Ok(Chosen {
+            name: "Entrega a coordinar".to_string(),
+            kind: "shipping".to_string(),
+            delivery: None,
+        });
+    }
+    let Some(id) = id else {
+        return Err(AppError::missing_fields(&["delivery_option_id"]));
+    };
+    let delivery = active
+        .into_iter()
+        .find(|delivery| delivery.id == id)
+        .ok_or_else(delivery_unavailable)?;
+    Ok(Chosen {
+        name: delivery.name.clone(),
+        kind: delivery.kind.clone(),
+        delivery: Some(delivery),
+    })
+}
+
+fn same_amount(left: Decimal, right: Decimal) -> bool {
+    money::round_cents(left) == money::round_cents(right)
 }
 
 struct Product {
@@ -249,12 +318,11 @@ async fn load_products(
 }
 
 fn snapshots(
-    input: &CreateOrder,
+    items: &[CreateItem],
     products: &HashMap<String, Product>,
 ) -> Result<Vec<Snapshot>, AppError> {
-    let ids: Vec<String> = input.items.iter().map(|i| i.product_id.clone()).collect();
-    let snapshot: Vec<Snapshot> = input
-        .items
+    let ids: Vec<String> = items.iter().map(|i| i.product_id.clone()).collect();
+    let snapshot: Vec<Snapshot> = items
         .iter()
         .filter_map(|item| {
             products.get(&item.product_id).map(|product| Snapshot {
@@ -270,7 +338,7 @@ fn snapshots(
     if snapshot.is_empty() {
         return Err(invalid_products(ids));
     }
-    if snapshot.len() != input.items.len() {
+    if snapshot.len() != items.len() {
         let found: HashSet<&str> = snapshot.iter().map(|s| s.id.as_str()).collect();
         let missing = ids
             .iter()
@@ -380,31 +448,60 @@ pub async fn create(
     user_id: Option<i32>,
     input: CreateOrder,
 ) -> Result<Value, AppError> {
+    let chosen = choose_delivery(state, input.delivery_option_id.as_deref()).await?;
+    let mut customer = input.customer;
+    if chosen.kind == "pickup" {
+        customer.street = String::new();
+        customer.city = String::new();
+        customer.postal_code = String::new();
+        customer.province = None;
+    } else if utf16_len(&customer.street) < 3
+        || utf16_len(&customer.city) < 2
+        || utf16_len(&customer.postal_code) < 3
+    {
+        return Err(invalid_customer_data());
+    }
     let ids: Vec<String> = input.items.iter().map(|i| i.product_id.clone()).collect();
     let products = load_products(state, &ids).await?;
-    let snapshot = snapshots(&input, &products)?;
+    let snapshot = snapshots(&input.items, &products)?;
     let counts = grouped(&snapshot)?;
     let mut subtotal = Decimal::ZERO;
     for line in &snapshot {
         let quantity = Decimal::from(stock_integer(line.quantity)?);
         subtotal = money::add(subtotal, money::mul(line.price, quantity)?)?;
     }
+    let (delivery_pricing, delivery_cost) = match &chosen.delivery {
+        Some(delivery) => {
+            let charge = delivery.charge(subtotal);
+            (charge.pricing, charge.cost)
+        }
+        None => ("arrange".to_string(), Decimal::ZERO),
+    };
+    let total = money::add(subtotal, delivery_cost)?;
+    if let Some(expected) = input.expected_total
+        && !money::from_f64(expected).is_ok_and(|expected| same_amount(expected, total))
+    {
+        return Err(total_changed(subtotal, delivery_cost, total));
+    }
     let method = normalized_method(&input.payment_method);
     let user_id = existing_user(state, user_id).await?;
     let items_json = Value::Array(snapshot.iter().map(Snapshot::json).collect());
     let order_id = cuid::cuid1();
-    let customer = &input.customer;
+    let customer = &customer;
 
     let mut tx = state.db.begin().await?;
     sqlx::query(
         r#"INSERT INTO "Orders"
              (id, "userId", items, total, subtotal, payment_method, buyer_email, buyer_phone,
-              buyer_name, buyer_street, buyer_city, buyer_postal_code, buyer_province)
-           VALUES ($1, $2, $3, $4::numeric, $4::numeric, $5, $6, $7, $8, $9, $10, $11, $12)"#,
+              buyer_name, buyer_street, buyer_city, buyer_postal_code, buyer_province,
+              delivery_name, delivery_kind, delivery_pricing, delivery_cost)
+           VALUES ($1, $2, $3, $4::numeric, $5::numeric, $6, $7, $8, $9, $10, $11, $12, $13,
+                   $14, $15, $16, $17::numeric)"#,
     )
     .bind(&order_id)
     .bind(user_id)
     .bind(&items_json)
+    .bind(total.to_string())
     .bind(subtotal.to_string())
     .bind(&method)
     .bind(Some(customer.email.as_str()).filter(|t| !t.is_empty()))
@@ -414,6 +511,10 @@ pub async fn create(
     .bind(Some(customer.city.as_str()).filter(|t| !t.is_empty()))
     .bind(Some(customer.postal_code.as_str()).filter(|t| !t.is_empty()))
     .bind(non_empty(&customer.province))
+    .bind(&chosen.name)
+    .bind(&chosen.kind)
+    .bind(&delivery_pricing)
+    .bind(delivery_cost.to_string())
     .execute(&mut *tx)
     .await?;
     sales::decrement_stock(&mut tx, &counts).await?;
@@ -461,7 +562,11 @@ pub async fn create(
                 amount: line.price * Decimal::from(line.quantity as i64),
             })
             .collect(),
-        total: subtotal,
+        subtotal,
+        delivery_name: chosen.name.clone(),
+        delivery_pricing: delivery_pricing.clone(),
+        delivery_cost,
+        total,
         payment_method: input.payment_method.clone(),
         buyer_name: customer.name.clone(),
         buyer_email: customer.email.clone(),
@@ -472,9 +577,16 @@ pub async fn create(
     Ok(json!({
         "ok": true,
         "order_id": order_id,
-        "total": money::decimal_number(subtotal),
+        "subtotal": money::decimal_number(subtotal),
+        "delivery_cost": money::decimal_number(delivery_cost),
+        "total": money::decimal_number(total),
     }))
 }
+
+const DELIVERY_JSON: &str = r#"CASE WHEN o.delivery_name IS NULL THEN NULL ELSE
+              json_build_object('name', o.delivery_name, 'kind', o.delivery_kind,
+                'pricing', o.delivery_pricing,
+                'cost', trim_scale(o.delivery_cost)::text) END"#;
 
 fn row_fields() -> String {
     format!(
@@ -494,7 +606,8 @@ fn row_fields() -> String {
             'buyer_street', o.buyer_street,
             'buyer_city', o.buyer_city,
             'buyer_postal_code', o.buyer_postal_code,
-            'buyer_province', o.buyer_province"#
+            'buyer_province', o.buyer_province,
+            'delivery', {DELIVERY_JSON}"#
     )
 }
 
@@ -544,6 +657,7 @@ pub async fn list_mine(
              'id', o.id, 'items', o.items, 'total', trim_scale(o.total)::text,
              'subtotal', trim_scale(o.subtotal)::text, 'payment_method', o.payment_method,
              'status', o.status::text, 'transfer_receipt_path', o.transfer_receipt_path,
+             'delivery', {DELIVERY_JSON},
              'created_at', to_char(o.created_at AT TIME ZONE 'UTC', {TIMESTAMP}),
              'createdAt', to_char(o.created_at AT TIME ZONE 'UTC', {TIMESTAMP}))
            FROM "Orders" o WHERE o."userId" = $1

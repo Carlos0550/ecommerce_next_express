@@ -16,6 +16,10 @@ pub struct Line {
 pub struct Purchase {
     pub order_id: String,
     pub lines: Vec<Line>,
+    pub subtotal: Decimal,
+    pub delivery_name: String,
+    pub delivery_pricing: String,
+    pub delivery_cost: Decimal,
     pub total: Decimal,
     pub payment_method: String,
     pub buyer_name: String,
@@ -24,6 +28,14 @@ pub struct Purchase {
 
 fn or_na(text: &str) -> &str {
     if text.trim().is_empty() { "N/A" } else { text }
+}
+
+fn delivery_cost_label(purchase: &Purchase) -> String {
+    match purchase.delivery_pricing.as_str() {
+        "arrange" => "A coordinar".to_string(),
+        _ if purchase.delivery_cost.is_zero() => "Gratis".to_string(),
+        _ => money::ars(purchase.delivery_cost),
+    }
 }
 
 fn build(state: &AppState, purchase: &Purchase) -> Email {
@@ -51,7 +63,9 @@ fn build(state: &AppState, purchase: &Purchase) -> Email {
         .replace("{{buyer_email}}", &escape(or_na(&purchase.buyer_email)))
         .replace("{{payment_method}}", &escape(&purchase.payment_method))
         .replace("{{products_list}}", &rows)
-        .replace("{{subtotal}}", &money::ars(purchase.total))
+        .replace("{{subtotal}}", &money::ars(purchase.subtotal))
+        .replace("{{delivery_name}}", &escape(&purchase.delivery_name))
+        .replace("{{delivery_cost}}", &delivery_cost_label(purchase))
         .replace("{{final_total}}", &money::ars(purchase.total));
     let html = apply_theme(&html, current_year(tz));
     Email {

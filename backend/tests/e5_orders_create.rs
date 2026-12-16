@@ -3,8 +3,9 @@ mod common;
 use common::e1::*;
 use common::e2::*;
 use common::e3::*;
-use common::e4::{wait_for_log, wait_for_mails, wait_for_warn};
+use common::e4::{wait_for_log, wait_for_warn};
 use common::e5::*;
+use common::e8::purchase_mail;
 use common::*;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -36,7 +37,12 @@ async fn a_guest_order_is_stored_with_a_snapshot_and_discounts_stock(pool: PgPoo
     .await;
     let id = created_id(&reply);
     let body = reply.json();
-    assert_eq!(keys_of(&body), sorted(&["ok", "order_id", "total"]));
+    assert_eq!(
+        keys_of(&body),
+        sorted(&["ok", "order_id", "subtotal", "delivery_cost", "total"])
+    );
+    assert_eq!(body["subtotal"].as_f64(), Some(24.0));
+    assert_eq!(body["delivery_cost"].as_f64(), Some(0.0));
     assert_eq!(body["ok"], json!(true));
     assert!(looks_like_cuid(&body["order_id"]), "{body}");
     assert!(reply.text().contains(r#""total":24"#), "{}", reply.text());
@@ -142,12 +148,7 @@ async fn a_signed_in_customer_gets_the_order_shipping_and_an_empty_cart(pool: Pg
     let other_cart = make_cart(&h.pool, other.id, "3.00").await;
     put_line(&h.pool, "l2", other_cart, "p2", 1, false, json!([])).await;
 
-    let reply = h
-        .send(create_rq_as(
-            &ana.token,
-            &create_body(json!([item("p1", json!(1))])),
-        ))
-        .await;
+    let reply = create_as(&h, &ana.token, &create_body(json!([item("p1", json!(1))]))).await;
     let id = created_id(&reply);
     let stored = row(&h.pool, &id).await;
     assert_eq!(stored["userId"], json!(ana.id));
@@ -178,7 +179,7 @@ async fn empty_optional_customer_fields_keep_the_saved_shipping(pool: PgPool) {
     let mut body = create_body(json!([item("p1", json!(1))]));
     body["customer"]["phone"] = json!("");
     body["customer"].as_object_mut().unwrap().remove("province");
-    let id = created_id(&h.send(create_rq_as(&ana.token, &body)).await);
+    let id = created_id(&create_as(&h, &ana.token, &body).await);
     assert_eq!(
         shipping(&h.pool, ana.id).await,
         json!({
@@ -200,11 +201,9 @@ async fn a_bad_token_places_a_guest_order(pool: PgPool) {
     let h = Harness::new(pool);
     product(&h.pool, "p1", "10", 5).await;
     for header in ["Bearer no-es-un-jwt", "Basic abc"] {
+        let body = with_delivery(&h, &create_body(json!([item("p1", json!(1))]))).await;
         let reply = h
-            .send(
-                create_rq(&create_body(json!([item("p1", json!(1))])))
-                    .header("authorization", header),
-            )
+            .send(create_rq(&body).header("authorization", header))
             .await;
         let id = created_id(&reply);
         assert_eq!(row(&h.pool, &id).await["userId"], Value::Null, "{header}");
@@ -219,9 +218,9 @@ async fn inactive_or_missing_users_order_as_guests(pool: PgPool) {
     set_active(&h.pool, off.id, false).await;
     product(&h.pool, "p1", "10", 5).await;
     let body = create_body(json!([item("p1", json!(1))]));
-    let first = created_id(&h.send(create_rq_as(&off.token, &body)).await);
+    let first = created_id(&create_as(&h, &off.token, &body).await);
     let ghost = node_token(9999, "ghost@tienda.com", "ghost", "CUSTOMER");
-    let second = created_id(&h.send(create_rq_as(&ghost, &body)).await);
+    let second = created_id(&create_as(&h, &ghost, &body).await);
     for id in [first, second] {
         assert_eq!(row(&h.pool, &id).await["userId"], Value::Null);
     }
@@ -432,16 +431,16 @@ async fn repeated_lines_are_summed_and_roll_back_everything_when_short(pool: PgP
     product(&h.pool, "p2", "5", 4).await;
     let cart = make_cart(&h.pool, ana.id, "10.00").await;
     put_line(&h.pool, "l1", cart, "p1", 1, false, json!([])).await;
-    let reply = h
-        .send(create_rq_as(
-            &ana.token,
-            &create_body(json!([
-                item("p2", json!(1)),
-                item("p1", json!(2)),
-                item("p1", json!(2)),
-            ])),
-        ))
-        .await;
+    let reply = create_as(
+        &h,
+        &ana.token,
+        &create_body(json!([
+            item("p2", json!(1)),
+            item("p1", json!(2)),
+            item("p1", json!(2)),
+        ])),
+    )
+    .await;
     assert_app_error(&reply, 409, "conflict", "insufficient_stock");
     assert_eq!(
         reply.json()["details"],
@@ -575,9 +574,7 @@ async fn the_buyer_gets_a_purchase_mail(pool: PgPool) {
     )
     .await;
     let id = created_id(&reply);
-    let mails = wait_for_mails(&h, 1).await;
-    assert_eq!(mails.len(), 1);
-    let mail = &mails[0];
+    let mail = &purchase_mail(&h, &id).await;
     assert_eq!(mail.to, vec!["ana@cliente.test".to_string()]);
     assert_eq!(mail.subject, format!("Confirmación de compra #{id}"));
     let html = mail_html(mail);
@@ -603,8 +600,8 @@ async fn titles_in_the_purchase_mail_are_escaped(pool: PgPool) {
     let h = Harness::new(pool);
     product(&h.pool, "p1", "10", 5).await;
     set_product(&h.pool, "p1", "title", "'<b>Remera</b>'").await;
-    created_id(&create(&h, &create_body(json!([item("p1", json!(1))]))).await);
-    let html = mail_html(&wait_for_mails(&h, 1).await[0]);
+    let id = created_id(&create(&h, &create_body(json!([item("p1", json!(1))]))).await);
+    let html = mail_html(&purchase_mail(&h, &id).await);
     assert!(html.contains("&lt;b&gt;Remera&lt;/b&gt; x1"), "{html}");
     assert!(!html.contains("<b>Remera"), "{html}");
 }

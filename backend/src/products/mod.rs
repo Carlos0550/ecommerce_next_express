@@ -536,6 +536,61 @@ pub async fn list_products(state: &AppState, query: ListQuery) -> Result<Value, 
     }))
 }
 
+pub async fn best_sellers(state: &AppState, limit: i64) -> Result<Value, AppError> {
+    let sql = format!(
+        r#"WITH sold AS (
+             SELECT item ->> 'id' AS product_id,
+                    sum((item ->> 'quantity')::numeric) AS units
+             FROM "Sales" s,
+                  jsonb_array_elements(
+                    CASE WHEN jsonb_typeof(s.items) = 'array' THEN s.items ELSE '[]'::jsonb END
+                  ) item
+             WHERE s.source IN ('WEB', 'CAJA')
+               AND s.created_at >= now() - interval '90 days'
+               AND NOT EXISTS (
+                 SELECT 1 FROM "Orders" o
+                 WHERE o."saleId" = s.id AND o.status IN ('CANCELLED', 'REFUNDED'))
+               AND jsonb_typeof(item -> 'id') = 'string'
+               AND jsonb_typeof(item -> 'quantity') = 'number'
+             GROUP BY item ->> 'id'
+           )
+           SELECT {} FROM sold
+           JOIN "Products" p ON p.id = sold.product_id
+           LEFT JOIN "Categories" c ON c.id = p."categoryId"
+           WHERE sold.units > 0
+             AND p.is_active AND p.state = 'active' AND p.stock > 0
+           ORDER BY sold.units DESC, p.created_at DESC, p.id ASC
+           LIMIT $1"#,
+        with_category_sql()
+    );
+    let rows: Vec<Value> = sqlx::query_scalar(AssertSqlSafe(sql))
+        .bind(limit)
+        .fetch_all(&state.db)
+        .await?;
+    let products: Vec<Value> = rows.into_iter().map(|p| present(state, p)).collect();
+    Ok(json!({ "ok": true, "products": products }))
+}
+
+pub async fn selection(state: &AppState, ids: &[String]) -> Result<Value, AppError> {
+    if ids.is_empty() {
+        return Ok(json!({ "ok": true, "products": [] }));
+    }
+    let sql = format!(
+        r#"SELECT {} FROM unnest($1::text[]) WITH ORDINALITY AS wanted(id, ord)
+           JOIN "Products" p ON p.id = wanted.id
+           LEFT JOIN "Categories" c ON c.id = p."categoryId"
+           WHERE p.is_active AND p.state = 'active' AND p.stock > 0
+           ORDER BY wanted.ord"#,
+        with_category_sql()
+    );
+    let rows: Vec<Value> = sqlx::query_scalar(AssertSqlSafe(sql))
+        .bind(ids)
+        .fetch_all(&state.db)
+        .await?;
+    let products: Vec<Value> = rows.into_iter().map(|p| present(state, p)).collect();
+    Ok(json!({ "ok": true, "products": products }))
+}
+
 pub async fn public_product(state: &AppState, id: &str) -> Result<Value, AppError> {
     let sql = format!(
         r#"SELECT {} FROM "Products" p LEFT JOIN "Categories" c ON c.id = p."categoryId"
