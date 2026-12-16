@@ -8,13 +8,13 @@ use common::e8::{delivery_rows, settings_config};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-async fn migrate_until_0002(pool: &PgPool) {
+async fn migrate_until(pool: &PgPool, version: i64) {
     let mut migrator = sqlx::migrate!("./migrations");
     migrator.migrations = Cow::Owned(
         migrator
             .migrations
             .iter()
-            .filter(|m| m.version <= 2)
+            .filter(|m| m.version <= version)
             .cloned()
             .collect(),
     );
@@ -30,7 +30,7 @@ async fn set_banner(pool: &PgPool, config: Value) {
 }
 
 async fn banner_after_migrating(pool: &PgPool, old: Option<Value>) -> Value {
-    migrate_until_0002(pool).await;
+    migrate_until(pool, 2).await;
     if let Some(config) = old {
         set_banner(pool, config).await;
     }
@@ -46,7 +46,8 @@ fn default_banner() -> Value {
         "subtitle": "Labiales, bases, skincare y accesorios elegidos uno por uno.",
         "cta_label": "Ver novedades",
         "cta_href": "/categoria",
-        "image": "scene:banner",
+        "image": "",
+        "enabled": true,
     })
 }
 
@@ -139,6 +140,7 @@ async fn the_texts_and_the_first_custom_image_of_the_old_banner_are_kept(pool: P
             "cta_label": "Ver más",
             "cta_href": "/productos",
             "image": "https://cdn.test/a.png",
+            "enabled": true,
         })
     );
     let kept: Vec<Value> = sqlx::query_scalar(r#"SELECT config FROM "Banner""#)
@@ -149,10 +151,10 @@ async fn the_texts_and_the_first_custom_image_of_the_old_banner_are_kept(pool: P
 }
 
 #[sqlx::test(migrations = false)]
-async fn an_old_banner_without_custom_images_uses_the_illustrated_scene(pool: PgPool) {
+async fn an_old_banner_without_custom_images_becomes_text_only(pool: PgPool) {
     let old = old_banner(json!({"custom_images": ["https://cdn.test/a.png"]}));
     let banner = banner_after_migrating(&pool, Some(old)).await;
-    assert_eq!(banner["image"], json!("scene:banner"));
+    assert_eq!(banner["image"], json!(""));
     assert_eq!(banner["title_main"], json!("Ropa"));
 }
 
@@ -267,7 +269,7 @@ async fn money_columns_have_two_decimals_and_ten_integer_digits(pool: PgPool) {
 
 #[sqlx::test(migrations = false)]
 async fn orders_get_nullable_text_delivery_columns_and_old_orders_stay_null(pool: PgPool) {
-    migrate_until_0002(&pool).await;
+    migrate_until(&pool, 2).await;
     seed_order(&pool, &OrderSeed::new("viejo", "2025-03-04T10:00:00.000Z")).await;
     migrate(&pool).await.unwrap();
     for name in ["delivery_name", "delivery_kind", "delivery_pricing"] {
@@ -308,4 +310,38 @@ async fn delivery_options_have_their_columns_and_the_old_banner_table_stays(pool
         );
     }
     assert!(column(&pool, "Banner", "config").await.is_some());
+}
+
+async fn banner_saved_before_0004(pool: &PgPool, image: &str) -> Value {
+    migrate_until(pool, 3).await;
+    sqlx::query(
+        r#"UPDATE "StoreSettings" SET config = jsonb_set(jsonb_set(config, '{banner,image}', to_jsonb($1::text)), '{banner,title_main}', '"Propio"')"#,
+    )
+    .bind(image)
+    .execute(pool)
+    .await
+    .unwrap();
+    let before = settings_config(pool).await;
+    migrate(pool).await.unwrap();
+    let after = settings_config(pool).await;
+    for key in ["visible", "palette", "announcement", "sections"] {
+        assert_eq!(after[key], before[key], "{key}");
+    }
+    after["banner"].clone()
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_saved_banner_with_an_illustration_becomes_text_only(pool: PgPool) {
+    let banner = banner_saved_before_0004(&pool, "scene:crema").await;
+    assert_eq!(banner["image"], json!(""));
+    assert_eq!(banner["enabled"], json!(true));
+    assert_eq!(banner["title_main"], json!("Propio"));
+    assert_eq!(banner["cta_href"], json!("/categoria"));
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_saved_banner_with_an_uploaded_photo_keeps_it(pool: PgPool) {
+    let banner = banner_saved_before_0004(&pool, "https://cdn.test/foto.png").await;
+    assert_eq!(banner["image"], json!("https://cdn.test/foto.png"));
+    assert_eq!(banner["enabled"], json!(true));
 }

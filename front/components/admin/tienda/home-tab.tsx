@@ -20,7 +20,7 @@ import {
   type SectionType,
   type StoreIssue,
 } from "./draft";
-import { Card, EmptyState, TextInput, iconBtn, primaryBtn } from "./fields";
+import { Card, EmptyState, Switch, TextInput, iconBtn, primaryBtn } from "./fields";
 import { ImageField } from "./image-field";
 import { SectionDialog } from "./section-dialog";
 import { SECTION_META, SECTION_TYPES, summarize } from "./section-meta";
@@ -77,16 +77,24 @@ export function HomeTab({
 
   return (
     <div className="flex flex-col gap-4">
-      <Card title="Banner principal" hint="Lo primero que se ve en el inicio.">
+      <Card title="Banner principal" hint="Lo primero que se ve en el inicio. Sin foto, se muestra solo el texto.">
+        <div className="flex items-center gap-3">
+          <Switch
+            checked={banner.enabled}
+            label="Mostrar el banner"
+            onChange={(v) => setBanner({ enabled: v })}
+          />
+          <span className="text-[13px] text-[var(--color-text)]">Mostrar el banner</span>
+        </div>
         <div className="grid gap-3.5 md:grid-cols-2">
           <TextInput path="banner.eyebrow" label="Texto chico" max={80} counter value={banner.eyebrow} onChange={(v) => setBanner({ eyebrow: v })} error={errors["banner.eyebrow"]} />
           <TextInput path="banner.cta_label" label="Texto del botón" max={40} value={banner.cta_label} onChange={(v) => setBanner({ cta_label: v })} error={errors["banner.cta_label"]} />
-          <TextInput path="banner.title_main" label="Título, primera parte" required max={80} counter value={banner.title_main} onChange={(v) => setBanner({ title_main: v })} error={errors["banner.title_main"]} />
+          <TextInput path="banner.title_main" label="Título, primera parte" required={banner.enabled} max={80} counter value={banner.title_main} onChange={(v) => setBanner({ title_main: v })} error={errors["banner.title_main"]} />
           <TextInput path="banner.title_accent" label="Título, segunda parte (itálica)" max={80} counter value={banner.title_accent} onChange={(v) => setBanner({ title_accent: v })} error={errors["banner.title_accent"]} />
           <TextInput path="banner.subtitle" label="Bajada" multiline max={600} counter className="md:col-span-2" value={banner.subtitle} onChange={(v) => setBanner({ subtitle: v })} error={errors["banner.subtitle"]} />
           <TextInput path="banner.cta_href" label="Enlace del botón" mono placeholder="/categoria" className="md:col-span-2" value={banner.cta_href} onChange={(v) => setBanner({ cta_href: v })} error={errors["banner.cta_href"]} />
           <div className="md:col-span-2">
-            <ImageField path="banner.image" label="Imagen del banner" value={banner.image} onChange={(v) => setBanner({ image: v })} error={errors["banner.image"]} />
+            <ImageField path="banner.image" label="Foto del banner" photoOnly value={banner.image} onChange={(v) => setBanner({ image: v })} error={errors["banner.image"]} />
           </div>
         </div>
       </Card>

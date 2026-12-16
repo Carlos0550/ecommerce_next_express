@@ -83,10 +83,11 @@ async fn a_fresh_database_holds_the_documented_initial_store(pool: PgPool) {
         ),
         ("cta_label", "Ver novedades"),
         ("cta_href", "/categoria"),
-        ("image", "scene:banner"),
+        ("image", ""),
     ] {
         assert_eq!(banner[key], json!(expected), "{key}");
     }
+    assert_eq!(banner["enabled"], json!(true));
     let sections = store["sections"].as_array().unwrap();
     let types: Vec<&str> = sections
         .iter()
@@ -541,7 +542,9 @@ async fn required_fields_enums_and_image_sources_are_validated(pool: PgPool) {
         ("/palette", json!("")),
         ("/banner/title_main", json!("")),
         ("/banner/title_main", json!("   ")),
-        ("/banner/image", json!("")),
+        ("/banner/enabled", json!("si")),
+        ("/banner/image", json!("scene:banner")),
+        ("/banner/image", json!("scene:crema")),
         ("/banner/image", json!("scene:nada")),
         ("/banner/image", json!("ftp://x.test/y.png")),
         ("/banner/image", json!("javascript:alert(1)")),
@@ -563,6 +566,40 @@ async fn required_fields_enums_and_image_sources_are_validated(pool: PgPool) {
         ("/sections/6/data/items/1/title", json!("")),
     ];
     rejects_each(&w, &base, &cases).await;
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn the_banner_photo_is_optional(pool: PgPool) {
+    let w = world(pool).await;
+    let base = admin_store(&w).await;
+    for image in ["https://cdn.test/foto.png", ""] {
+        let saved = save(&w, &set(&base, "/banner/image", json!(image))).await;
+        assert_eq!(saved["banner"]["image"], json!(image));
+        assert_eq!(admin_store(&w).await, saved);
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn the_banner_can_be_turned_off_keeping_its_texts(pool: PgPool) {
+    let w = world(pool).await;
+    let base = admin_store(&w).await;
+    let off = save(&w, &set(&base, "/banner/enabled", json!(false))).await;
+    assert_eq!(off["banner"]["enabled"], json!(false));
+    assert_eq!(off["banner"]["title_main"], base["banner"]["title_main"]);
+    assert_eq!(off["banner"]["subtitle"], base["banner"]["subtitle"]);
+    let untitled = save(&w, &set(&off, "/banner/title_main", json!(""))).await;
+    assert_eq!(untitled["banner"]["title_main"], json!(""));
+    let reply = put(&w, &set(&untitled, "/banner/enabled", json!(true))).await;
+    assert_eq!(reply.status.as_u16(), 400, "{}", reply.text());
+    assert_invalid_store(&reply, "banner.title_main");
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn a_banner_without_the_switch_counts_as_on(pool: PgPool) {
+    let w = world(pool).await;
+    let mut store = admin_store(&w).await;
+    store["banner"].as_object_mut().unwrap().remove("enabled");
+    assert_eq!(save(&w, &store).await["banner"]["enabled"], json!(true));
 }
 
 #[sqlx::test(migrations = "./migrations")]

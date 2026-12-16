@@ -108,7 +108,7 @@ async fn empty_database_registers_baseline_as_applied(pool: PgPool) {
     migrate(&pool).await.unwrap();
     assert_eq!(
         applied_versions(&pool).await,
-        vec![(1, true), (2, true), (3, true)]
+        vec![(1, true), (2, true), (3, true), (4, true)]
     );
 }
 
@@ -132,7 +132,7 @@ async fn migrate_twice_is_idempotent(pool: PgPool) {
     migrate(&pool).await.unwrap();
     assert_eq!(
         applied_versions(&pool).await,
-        vec![(1, true), (2, true), (3, true)]
+        vec![(1, true), (2, true), (3, true), (4, true)]
     );
     assert_eq!(app_tables(&pool).await.len(), 24);
 }
@@ -153,7 +153,7 @@ async fn prisma_database_registers_baseline_without_running_it(pool: PgPool) {
     migrate(&pool).await.unwrap();
     assert_eq!(
         applied_versions(&pool).await,
-        vec![(1, true), (2, true), (3, true)]
+        vec![(1, true), (2, true), (3, true), (4, true)]
     );
     let emails: Vec<String> = sqlx::query_scalar(r#"SELECT email FROM "User""#)
         .fetch_all(&pool)
@@ -195,7 +195,7 @@ async fn prisma_database_migrate_twice_is_idempotent(pool: PgPool) {
     migrate(&pool).await.unwrap();
     assert_eq!(
         applied_versions(&pool).await,
-        vec![(1, true), (2, true), (3, true)]
+        vec![(1, true), (2, true), (3, true), (4, true)]
     );
 }
 

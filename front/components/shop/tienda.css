@@ -192,6 +192,10 @@
   .hero h1 em { display: block; font-style: italic; }
   .hero p.bajada { font-size: 16px; max-width: 34ch; line-height: 1.6; }
   .hero-img { position: relative; min-height: 320px; }
+  .hero.hero-texto { grid-template-columns: 1fr; min-height: 0; }
+  .hero-texto .hero-txt { align-items: center; text-align: center; padding-block: clamp(56px, 7vw, 104px); }
+  .hero-texto .hero-eyebrow::after { content: ""; width: 38px; height: 1px; background: currentColor; flex: none; }
+  .hero.hero-texto p.bajada { max-width: 52ch; }
   .hero-img .escena { position: absolute; inset: 0; }
 
   .escena { position: relative; container-type: size; width: 100%; height: 100%; overflow: hidden; background: var(--e1); }

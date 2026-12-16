@@ -128,7 +128,8 @@ describe("DEFAULT_STORE", () => {
     expect(DEFAULT_STORE.visible).toBe(true);
     expect(DEFAULT_STORE.palette).toBe("rosa");
     expect(DEFAULT_STORE.banner.title_main).not.toBe("");
-    expect(DEFAULT_STORE.banner.image).not.toBe("");
+    expect(DEFAULT_STORE.banner.enabled).toBe(true);
+    expect(DEFAULT_STORE.banner.image).toBe("");
     expect(DEFAULT_STORE.sections.some((s) => s.type === "products")).toBe(true);
     expect(DEFAULT_STORE.delivery_options).toEqual([]);
   });
@@ -169,6 +170,7 @@ describe("isPalette y normalizeStore", () => {
     });
     expect(store.banner.title_main).toBe("Otro");
     expect(store.banner.cta_label).toBe(DEFAULT_STORE.banner.cta_label);
+    expect(store.banner.enabled).toBe(true);
   });
 });
 

@@ -33,13 +33,20 @@ const tienda = (extra: Partial<Store> = {}): Store => ({
 const paths = (s: Store) => validateStore(s).map((e) => e.path);
 
 describe("validateStore", () => {
+  it("el banner no necesita foto", () => {
+    expect(paths(tienda({ banner: { ...DEFAULT_STORE.banner, image: "" } }))).toEqual([]);
+  });
+
+  it("con el banner apagado el título no es obligatorio", () => {
+    expect(paths(tienda({ banner: { ...DEFAULT_STORE.banner, enabled: false, title_main: "" } }))).toEqual([]);
+  });
+
   it("acepta una tienda completa", () => {
     expect(validateStore(tienda({ sections: [texto()], delivery_options: [entrega()] }))).toEqual([]);
   });
 
   it.each([
     ["banner sin título principal", () => tienda({ banner: { ...DEFAULT_STORE.banner, title_main: "  " } }), "banner.title_main"],
-    ["banner sin imagen", () => tienda({ banner: { ...DEFAULT_STORE.banner, image: "" } }), "banner.image"],
     [
       "anuncio prendido sin texto",
       () => tienda({ announcement: { enabled: true, text: " ", link: null } }),

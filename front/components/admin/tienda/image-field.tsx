@@ -19,12 +19,14 @@ export function ImageField({
   value,
   onChange,
   error,
+  photoOnly = false,
 }: {
   path: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
   error?: string;
+  photoOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [upload, setUpload] = useState<Upload>({ status: "idle", progress: 0, file: null });
@@ -35,7 +37,9 @@ export function ImageField({
   const isUrl = /^https?:\/\//i.test(value);
   const sceneId = value ? sceneFrom(value) : null;
   const current = !value
-    ? "Sin imagen"
+    ? photoOnly
+      ? "Sin foto"
+      : "Sin imagen"
     : isUrl
       ? "Imagen subida"
       : SCENE_LABELS[sceneId as keyof typeof SCENE_LABELS] ?? "Ilustración";
@@ -74,7 +78,9 @@ export function ImageField({
     <div className="flex flex-col">
       <div className="mb-1.5 text-[11px] font-semibold text-[var(--color-text-dim)]">
         {label}
-        <span className="ml-1 font-normal text-[var(--color-text-muted)]">obligatorio</span>
+        <span className="ml-1 font-normal text-[var(--color-text-muted)]">
+          {photoOnly ? "opcional" : "obligatorio"}
+        </span>
       </div>
       <div
         className={cn(
@@ -97,58 +103,71 @@ export function ImageField({
           <div className="min-w-0 flex-1 text-[12px]">
             <div className="truncate font-semibold text-[var(--color-text)]">{current}</div>
             <div className="text-[11px] text-[var(--color-text-dim)]">
-              {isUrl ? "Foto subida" : "Ilustración de la tienda"}
+              {isUrl
+                ? "Foto subida"
+                : photoOnly
+                  ? "El banner muestra solo el texto"
+                  : "Ilustración de la tienda"}
             </div>
           </div>
-          <button
-            id={id}
-            type="button"
-            aria-expanded={open}
-            aria-describedby={error ? `${id}-error` : undefined}
-            onClick={() => setOpen((o) => !o)}
-            className={secondaryBtn}
-          >
-            {open ? "Cerrar" : "Cambiar"}
-          </button>
+          {!photoOnly && (
+            <button
+              id={id}
+              type="button"
+              aria-expanded={open}
+              aria-describedby={error ? `${id}-error` : undefined}
+              onClick={() => setOpen((o) => !o)}
+              className={secondaryBtn}
+            >
+              {open ? "Cerrar" : "Cambiar"}
+            </button>
+          )}
+          {photoOnly && value && (
+            <button type="button" disabled={uploading} onClick={() => onChange("")} className={secondaryBtn}>
+              Quitar foto
+            </button>
+          )}
         </div>
 
-        {open && (
+        {(open || photoOnly) && (
           <div className="mt-3 border-t border-[var(--color-border)] pt-3">
-            <div
-              role="group"
-              aria-label={`${label}: ilustraciones`}
-              className="grid grid-cols-3 gap-2 sm:grid-cols-4"
-            >
-              {SCENE_IDS.map((s) => {
-                const on = value === `scene:${s}`;
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => {
-                      onChange(`scene:${s}`);
-                      setOpen(false);
-                    }}
-                    className={cn(
-                      "flex flex-col gap-1 rounded-lg border p-1 text-left transition",
-                      on
-                        ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]"
-                        : "border-[var(--color-border)] hover:bg-[var(--color-bg-card)]",
-                    )}
-                  >
-                    <div className="aspect-[4/3] w-full overflow-hidden rounded-md">
-                      <SceneScope className="h-full w-full">
-                        <Scene image={`scene:${s}`} alt="" sizes="120px" />
-                      </SceneScope>
-                    </div>
-                    <span className="truncate px-0.5 text-[10px] font-medium text-[var(--color-text)]">
-                      {SCENE_LABELS[s]}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            {!photoOnly && (
+              <div
+                role="group"
+                aria-label={`${label}: ilustraciones`}
+                className="grid grid-cols-3 gap-2 sm:grid-cols-4"
+              >
+                {SCENE_IDS.map((s) => {
+                  const on = value === `scene:${s}`;
+                  return (
+                    <button
+                      key={s}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        onChange(`scene:${s}`);
+                        setOpen(false);
+                      }}
+                      className={cn(
+                        "flex flex-col gap-1 rounded-lg border p-1 text-left transition",
+                        on
+                          ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]"
+                          : "border-[var(--color-border)] hover:bg-[var(--color-bg-card)]",
+                      )}
+                    >
+                      <div className="aspect-[4/3] w-full overflow-hidden rounded-md">
+                        <SceneScope className="h-full w-full">
+                          <Scene image={`scene:${s}`} alt="" sizes="120px" />
+                        </SceneScope>
+                      </div>
+                      <span className="truncate px-0.5 text-[10px] font-medium text-[var(--color-text)]">
+                        {SCENE_LABELS[s]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <div
               onDragOver={(e) => {
@@ -163,10 +182,11 @@ export function ImageField({
                 if (f) void send(f);
               }}
               className={cn(
-                "mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3 text-[12px]",
+                "flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3 text-[12px]",
                 dragging
                   ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]"
                   : "border-[var(--color-border-strong)]",
+                !photoOnly && "mt-3",
               )}
             >
               <input
@@ -183,8 +203,10 @@ export function ImageField({
                 }}
               />
               <button
+                id={photoOnly ? id : undefined}
                 type="button"
                 disabled={uploading}
+                aria-describedby={photoOnly && error ? `${id}-error` : undefined}
                 onClick={() => fileRef.current?.click()}
                 className={secondaryBtn}
               >

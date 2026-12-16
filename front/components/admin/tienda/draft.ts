@@ -179,11 +179,10 @@ export function validateStore(store: Store): StoreIssue[] {
 
   const b = store.banner;
   c.text("banner.eyebrow", b.eyebrow, 80);
-  c.text("banner.title_main", b.title_main, 80, true);
+  c.text("banner.title_main", b.title_main, 80, b.enabled);
   c.text("banner.title_accent", b.title_accent, 80);
   c.text("banner.subtitle", b.subtitle, 600);
   c.button("banner.cta_label", "banner.cta_href", b.cta_label, b.cta_href);
-  c.required("banner.image", b.image);
 
   if (store.sections.length > MAX_SECTIONS) {
     c.add("sections", `Máximo ${MAX_SECTIONS} secciones.`);
