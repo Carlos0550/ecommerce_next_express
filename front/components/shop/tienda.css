@@ -253,7 +253,6 @@
   .cat-rot .ico { width: 16px; height: 16px; }
 
   .bienvenida { text-align: center; max-width: 720px; margin: 0 auto; padding: 8px 0 0; display: flex; flex-direction: column; align-items: center; gap: 20px; }
-  .bienvenida::before { content: ""; width: 1px; height: 56px; background: var(--detalle); }
   .bienvenida h2 { font-family: var(--font-bodoni), serif; font-weight: 400; font-size: clamp(30px, 3.6vw, 48px); line-height: 1.1; overflow-wrap: anywhere; }
   .bienvenida p { font-size: 16.5px; color: var(--texto-2); max-width: 56ch; }
 
