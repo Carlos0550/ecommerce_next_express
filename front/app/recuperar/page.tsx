@@ -87,7 +87,7 @@ export default function RecuperarPage({
               <div className="text-[11px] font-semibold uppercase tracking-[1.5px] text-[var(--color-text-dim)]">
                 Recuperar acceso
               </div>
-              <h1 className="mb-6 mt-1.5 font-grotesk text-[26px] font-semibold tracking-[-0.5px] text-[var(--color-text)]">
+              <h1 className="mb-6 mt-1.5 font-titulo text-[32px] text-[var(--color-text)]">
                 ¿Olvidaste tu contraseña?
               </h1>
               <p className="mb-6 text-[13px] leading-relaxed text-[var(--color-text-dim)]">
@@ -183,7 +183,7 @@ export default function RecuperarPage({
                   className="text-[var(--color-accent)]"
                 />
               </div>
-              <h2 className="font-grotesk text-[22px] font-semibold tracking-[-0.4px] text-[var(--color-text)]">
+              <h2 className="font-titulo text-[28px] text-[var(--color-text)]">
                 Revisá tu casilla
               </h2>
               <p className="mt-2 text-[13px] leading-relaxed text-[var(--color-text-dim)]">

@@ -55,7 +55,7 @@ export function ProductGridPaginated({
       setProducts((prev) => [...prev, ...list.map(normalizeImages)]);
       setPage(nextPage);
       setHasMore(Boolean(pag.hasNextPage));
-    } catch (e) {
+    } catch {
       setError("No pudimos cargar más productos. Reintentá.");
     } finally {
       setLoading(false);
@@ -64,23 +64,16 @@ export function ProductGridPaginated({
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">
-        {products.map((p, i) => (
-          <ProductCard key={p.id} product={p} index={i} />
+      <div className="grilla-prod">
+        {products.map((p) => (
+          <ProductCard key={p.id} product={p} />
         ))}
       </div>
       {(hasMore || error) && (
-        <div className="mt-8 flex flex-col items-center gap-2">
-          {error && (
-            <p className="text-[12px] text-[var(--color-text-dim)]">{error}</p>
-          )}
+        <div className="mas">
+          {error && <p className="res-nota">{error}</p>}
           {hasMore && (
-            <button
-              type="button"
-              onClick={loadMore}
-              disabled={loading}
-              className="inline-flex h-10 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-bg-card)] px-5 text-[13px] font-medium tracking-[-0.1px] text-[var(--color-text)] transition hover:bg-[var(--color-bg-muted,var(--color-bg-card))] disabled:cursor-not-allowed disabled:opacity-60"
-            >
+            <button type="button" className="btn linea" onClick={loadMore} disabled={loading}>
               {loading ? "Cargando…" : "Ver más"}
             </button>
           )}

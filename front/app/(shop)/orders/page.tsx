@@ -41,6 +41,13 @@ type SnapshotItem = {
   options?: unknown;
 };
 
+type OrderDelivery = {
+  name: string;
+  kind: string;
+  pricing: string;
+  cost: number | string;
+};
+
 type ShopOrder = {
   id: string;
   status: string;
@@ -48,9 +55,16 @@ type ShopOrder = {
   total: number | string;
   subtotal?: number | string | null;
   items: SnapshotItem[] | null;
+  delivery?: OrderDelivery | null;
   transfer_receipt_path?: string | null;
   createdAt: string;
 };
+
+function deliveryCostLabel(d: OrderDelivery): string {
+  if (d.pricing === "arrange") return "A coordinar";
+  const cost = Number(d.cost);
+  return cost === 0 ? "Gratis" : formatARS(cost);
+}
 
 export default function OrdersPage() {
   return (
@@ -95,7 +109,7 @@ function OrdersContent() {
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 pb-12 pt-4 md:px-10 md:pt-8">
-      <h1 className="font-grotesk text-[24px] font-semibold tracking-[-0.5px] md:text-[28px]">
+      <h1 className="font-titulo text-[32px] md:text-[44px]">
         Mis órdenes
       </h1>
       <p className="mt-1 text-[13px] text-[var(--color-text-dim)]">
@@ -121,6 +135,7 @@ function OrdersContent() {
             (n, it) => n + Number(it.quantity || 0),
             0
           );
+          const itemsTotal = items.reduce((n, it) => n + Number(it.price) * Number(it.quantity), 0);
           const hasReceipt = !!o.transfer_receipt_path;
           const isTransfer =
             String(o.payment_method).toUpperCase() === "TRANSFERENCIA";
@@ -220,12 +235,26 @@ function OrdersContent() {
                     </span>
                   )}
                 </div>
-                <div className="text-right">
-                  <div className="text-[10px] uppercase tracking-[0.5px] text-[var(--color-text-dim)]">
-                    Total
-                  </div>
-                  <div className="font-grotesk text-[18px] font-semibold">
-                    {formatARS(Number(o.total))}
+                <div className="ml-auto flex min-w-[200px] flex-col gap-1.5 text-right">
+                  {o.delivery && (
+                    <>
+                      <div className="flex justify-between gap-6 text-[13px] text-[var(--color-text-dim)]">
+                        <span>Subtotal</span>
+                        <span>{formatARS(Number(o.subtotal ?? itemsTotal))}</span>
+                      </div>
+                      <div className="flex justify-between gap-6 text-[13px] text-[var(--color-text-dim)]">
+                        <span>{`Entrega · ${o.delivery.name}`}</span>
+                        <span>{deliveryCostLabel(o.delivery)}</span>
+                      </div>
+                    </>
+                  )}
+                  <div className="flex items-baseline justify-between gap-6">
+                    <span className="text-[10px] uppercase tracking-[0.5px] text-[var(--color-text-dim)]">
+                      Total
+                    </span>
+                    <span className="font-grotesk text-[18px] font-semibold">
+                      {formatARS(Number(o.total))}
+                    </span>
                   </div>
                 </div>
               </div>

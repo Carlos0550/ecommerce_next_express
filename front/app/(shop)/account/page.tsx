@@ -134,7 +134,7 @@ function AccountContent() {
           )}
         </div>
         <div>
-          <div className="font-grotesk text-[20px] font-semibold tracking-[-0.4px] md:text-[26px]">
+          <div className="font-titulo text-[26px] md:text-[32px]">
             {user?.name ?? "—"}
           </div>
           <div className="text-[12px] text-[var(--color-text-dim)] md:text-[13px]">
@@ -302,7 +302,7 @@ function AddressSheet({
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full sm:max-w-[460px] overflow-y-auto bg-[var(--color-bg-elev)] text-[var(--color-text)]">
         <SheetHeader>
-          <SheetTitle className="font-grotesk text-[20px]">
+          <SheetTitle className="font-titulo text-[24px]">
             Dirección de envío
           </SheetTitle>
         </SheetHeader>
@@ -463,7 +463,7 @@ function SettingsSheet({
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full sm:max-w-[460px] overflow-y-auto bg-[var(--color-bg-elev)] text-[var(--color-text)]">
         <SheetHeader>
-          <SheetTitle className="font-grotesk text-[20px]">
+          <SheetTitle className="font-titulo text-[24px]">
             Configuración
           </SheetTitle>
         </SheetHeader>

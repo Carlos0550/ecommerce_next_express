@@ -1,4 +1,5 @@
-import type { BannerConfig, Category, Product, FAQ } from "@/lib/types";
+import type { Category, Product, FAQ } from "@/lib/types";
+import type { Store } from "@/lib/shop/store-config";
 
 const SSR_API_URL =
   process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://backend:3000/api";
@@ -25,9 +26,43 @@ async function getJson<T>(path: string, opts?: { tags?: string[]; revalidate?: n
   }
 }
 
-export async function fetchBanner(): Promise<BannerConfig | null> {
-  const data = await getJson<{ banner: BannerConfig | null }>("/banner");
-  return data?.banner ?? null;
+export async function fetchStore(): Promise<Store | null> {
+  const data = await getJson<{ store?: Store | null }>("/store", { tags: ["store"], revalidate: 10 });
+  return data?.store ?? null;
+}
+
+export async function fetchBestSellers(limit: number): Promise<Product[]> {
+  const data = await getJson<{ products?: Product[] }>(
+    `/products/public/best-sellers?limit=${limit}`,
+  );
+  return Array.isArray(data?.products) ? data.products.map(normalizeProduct) : [];
+}
+
+export async function fetchSelection(ids: string[]): Promise<Product[]> {
+  if (ids.length === 0) return [];
+  const data = await getJson<{ products?: Product[] }>(
+    `/products/public/selection?ids=${encodeURIComponent(ids.join(",")).replace(/%2C/g, ",")}`,
+  );
+  return Array.isArray(data?.products) ? data.products.map(normalizeProduct) : [];
+}
+
+export async function loadHomeProducts(store: Store): Promise<Record<string, Product[]>> {
+  const entries = await Promise.all(
+    store.sections
+      .filter((s) => s.type === "products" && !s.hidden)
+      .map(async (s) => {
+        if (s.type !== "products") return [s.id, []] as const;
+        const { mode, count, product_ids } = s.data;
+        const list =
+          mode === "best_sellers"
+            ? await fetchBestSellers(count)
+            : mode === "manual"
+              ? await fetchSelection(product_ids)
+              : await fetchPublicProducts({ limit: count });
+        return [s.id, list] as const;
+      }),
+  );
+  return Object.fromEntries(entries);
 }
 
 export async function fetchPublicCategories(): Promise<Category[]> {
