@@ -129,10 +129,6 @@
     }
   }
 
-  h1, h2, h3, h4, p { margin: 0; }
-  img, svg { max-width: 100%; }
-  button { font: inherit; color: inherit; }
-  ul { list-style: none; margin: 0; padding: 0; }
 
   .ico { width: 20px; height: 20px; flex: none; }
   .solo-lectores { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -293,6 +289,7 @@
 
   .prod { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 80px); padding: 20px 0 0; align-items: start; }
   .gal { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 16px; }
+  .gal.una { grid-template-columns: minmax(0, 1fr); }
   .gal-min { display: grid; gap: 12px; align-content: start; }
   .gal-min button { position: relative; padding: 0; border: 1px solid var(--linea); background: var(--superficie); cursor: pointer; aspect-ratio: 4 / 5; overflow: hidden; width: 84px; min-width: 44px; }
   .gal-min button img { object-fit: cover; }
@@ -324,6 +321,7 @@
   .ci { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 20px; padding: 22px 0; border-bottom: 1px solid var(--linea-suave); align-items: center; }
   .ci-img { position: relative; width: 96px; aspect-ratio: 4 / 5; background: var(--superficie); display: block; text-decoration: none; overflow: hidden; }
   .ci-img img { object-fit: cover; }
+  .ci-img.sin-foto::after { inset: auto 0; top: 50%; transform: translateY(-50%); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding: 0 6px; font-size: 11px; line-height: 1.25; overflow-wrap: break-word; hyphens: none; }
   .ci h3 { font-size: 15px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
   .ci .un { color: var(--texto-2); font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 2px; }
   .ci-ctl { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 12px; }

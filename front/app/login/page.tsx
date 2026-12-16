@@ -76,7 +76,7 @@ export default function ShopLoginPage() {
             </em>
           </h1>
           <p className="mt-4 text-[15px] leading-relaxed text-[var(--color-text-dim)]">
-            Ingresá para seguir con tus compras, revisar tus órdenes y guardar tus favoritos.
+            Ingresá para seguir con tus compras y revisar tus órdenes.
           </p>
         </div>
         <div className="text-[11px] text-[var(--color-text-dim)]">

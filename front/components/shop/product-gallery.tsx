@@ -10,7 +10,7 @@ export function ProductGallery({ images, title }: { images: ProductImage[]; titl
   const current = images[index] ?? images[0];
 
   return (
-    <div className="gal">
+    <div className={`gal${images.length > 1 ? "" : " una"}`}>
       {images.length > 1 && (
         <div className="gal-min">
           {images.map((im, i) => (
