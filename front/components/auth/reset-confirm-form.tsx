@@ -50,7 +50,7 @@ export function ResetConfirmForm({ token, cuenta }: Props) {
         <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-accent-soft)]">
           <Icon name="check" size={22} className="text-[var(--color-accent)]" />
         </div>
-        <h2 className="font-grotesk text-[22px] font-semibold tracking-[-0.4px] text-[var(--color-text)]">
+        <h2 className="font-titulo text-[28px] text-[var(--color-text)]">
           Listo, ya podés entrar
         </h2>
         <p className="mt-2 text-[13px] leading-relaxed text-[var(--color-text-dim)]">
@@ -71,7 +71,7 @@ export function ResetConfirmForm({ token, cuenta }: Props) {
       <div className="text-[11px] font-semibold uppercase tracking-[1.5px] text-[var(--color-text-dim)]">
         Recuperar acceso
       </div>
-      <h1 className="mb-6 mt-1.5 font-grotesk text-[26px] font-semibold tracking-[-0.5px] text-[var(--color-text)]">
+      <h1 className="mb-6 mt-1.5 font-titulo text-[32px] text-[var(--color-text)]">
         Elegí tu contraseña nueva
       </h1>
       <p className="mb-6 text-[13px] leading-relaxed text-[var(--color-text-dim)]">

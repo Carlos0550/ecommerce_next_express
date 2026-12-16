@@ -1,19 +1,77 @@
+import Image from "next/image";
 import Link from "next/link";
-import { BrandLogo } from "@/components/brand";
 import { STORE } from "@/lib/shop/store";
+import type { Category } from "@/lib/types";
+import type { DeliveryOption } from "@/lib/shop/store-config";
 
-export function ShopFooter() {
+const MAX_CATEGORIES = 8;
+
+export function ShopFooter({
+  categories,
+  deliveryOptions,
+}: {
+  categories: Category[];
+  deliveryOptions: DeliveryOption[];
+}) {
+  const entregas = deliveryOptions.filter((o) => o.active !== false);
+
   return (
-    <footer className="mt-16 hidden border-t border-[var(--color-border)] bg-[var(--color-bg-elev)] md:block">
-      <div className="mx-auto flex max-w-[1280px] items-center justify-between px-10 py-8">
-        <BrandLogo size={14} />
-        <div className="flex items-center gap-6 text-[12px] text-[var(--color-text-dim)]">
-          <Link href="/faq" className="hover:text-[var(--color-text)]">
-            Preguntas frecuentes
-          </Link>
-          <span>
-            © {new Date().getFullYear()} {STORE.name} · {STORE.city}
-          </span>
+    <footer className="pie">
+      <div className="cont">
+        <div className="pie-g">
+          <div>
+            <Image
+              className="pie-logo"
+              src={STORE.logo}
+              width={132}
+              height={132}
+              alt="Cinnamon Make Up y Accesorios"
+            />
+          </div>
+          <div>
+            <h4>Categorías</h4>
+            <ul>
+              <li>
+                <Link href="/categoria">Todo el catálogo</Link>
+              </li>
+              {categories.slice(0, MAX_CATEGORIES).map((c) => (
+                <li key={c.id}>
+                  <Link href={`/categoria/${c.slug ?? c.id}`}>{c.title}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h4>Ayuda</h4>
+            <ul>
+              <li>
+                <Link href="/faq">Preguntas frecuentes</Link>
+              </li>
+              <li>
+                <Link href="/account">Mi cuenta</Link>
+              </li>
+              <li>
+                <Link href="/orders">Mis órdenes</Link>
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h4>Entregas</h4>
+            <ul>
+              {entregas.length > 0 ? (
+                entregas.map((o) => (
+                  <li className="txt" key={o.id}>
+                    {o.name}
+                  </li>
+                ))
+              ) : (
+                <li className="txt">Entrega a coordinar</li>
+              )}
+            </ul>
+          </div>
+        </div>
+        <div className="pie-fin">
+          © {new Date().getFullYear()} {STORE.name} · {STORE.city}, Misiones, Argentina
         </div>
       </div>
     </footer>

@@ -39,10 +39,11 @@ export default function ShopLoginPage() {
     },
     onSuccess: async (data) => {
       setAuth(data.token, data.user);
-      if (cartItems.length > 0) {
+      const mergeable = cartItems.filter((i) => !i.unavailable);
+      if (mergeable.length > 0) {
         try {
           await api.post("/cart/merge", {
-            items: cartItems.map((i) => ({
+            items: mergeable.map((i) => ({
               product_id: i.product_id,
               quantity: i.quantity,
             })),
@@ -67,7 +68,7 @@ export default function ShopLoginPage() {
       >
         <BrandLogo size={18} />
         <div className="max-w-[460px]">
-          <h1 className="font-grotesk text-[44px] font-semibold leading-[1.05] tracking-[-1px]">
+          <h1 className="font-titulo text-[48px] leading-[1.05]">
             Bienvenida
             <br />
             <em className="text-[var(--color-accent)]" style={{ fontStyle: "italic" }}>
@@ -75,7 +76,7 @@ export default function ShopLoginPage() {
             </em>
           </h1>
           <p className="mt-4 text-[15px] leading-relaxed text-[var(--color-text-dim)]">
-            Ingresá para seguir con tus compras, revisar tus órdenes y guardar tus favoritos.
+            Ingresá para seguir con tus compras y revisar tus órdenes.
           </p>
         </div>
         <div className="text-[11px] text-[var(--color-text-dim)]">
@@ -92,7 +93,7 @@ export default function ShopLoginPage() {
             <div className="text-[11px] font-semibold uppercase tracking-[1.5px] text-[var(--color-text-dim)]">
               Ingresar
             </div>
-            <h2 className="mt-1.5 font-grotesk text-[28px] font-semibold tracking-[-0.5px]">
+            <h2 className="mt-1.5 font-titulo text-[34px]">
               Hola de nuevo
             </h2>
           </div>

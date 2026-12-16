@@ -52,7 +52,7 @@ export default function RegisterPage() {
       >
         <BrandLogo size={18} />
         <div className="max-w-[460px]">
-          <h1 className="font-grotesk text-[44px] font-semibold leading-[1.05] tracking-[-1px]">
+          <h1 className="font-titulo text-[48px] leading-[1.05]">
             Sumate a
             <br />
             <em className="text-[var(--color-accent)]" style={{ fontStyle: "italic" }}>
@@ -77,7 +77,7 @@ export default function RegisterPage() {
             <div className="text-[11px] font-semibold uppercase tracking-[1.5px] text-[var(--color-text-dim)]">
               Crear cuenta
             </div>
-            <h2 className="mt-1.5 font-grotesk text-[28px] font-semibold tracking-[-0.5px]">
+            <h2 className="mt-1.5 font-titulo text-[34px]">
               Empezá ahora
             </h2>
           </div>

@@ -2,16 +2,17 @@ mod common;
 
 use common::e1::*;
 use common::e3::*;
+use common::e8::*;
 use common::*;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-const BANNER: &str = "/api/banner/image";
+const BANNER: &str = STORE_IMAGE;
 const LIMIT: usize = 30 * 1024 * 1024;
 const NOT_ALLOWED: &str = "Formato de imagen no permitido. Use: .jpg, .jpeg, .png, .gif, .webp";
 const ONLY_IMAGES: &str = "Solo se permiten archivos de imagen";
 
-const ROUTES: [(&str, &str); 1] = [(BANNER, "business/banner/banner-")];
+const ROUTES: [(&str, &str); 1] = [(BANNER, "")];
 
 impl World {
     async fn upload(&self, uri: &str, filename: &str, content_type: &str, data: Vec<u8>) -> Reply {
@@ -30,14 +31,22 @@ impl World {
         self.h.send(upload_rq(&self.admin.token, uri, parts)).await
     }
 
-    async fn nothing_was_saved(&self, before: &[Value]) {
+    async fn nothing_was_saved(&self, before: &Value) {
         assert!(
             self.h.storage.keys().is_empty(),
             "storage: {:?}",
             self.h.storage.keys()
         );
-        assert_eq!(&banner_rows(&self.h.pool).await, before);
+        assert_eq!(&admin_store(self).await, before);
     }
+}
+
+fn assert_key_name(key: &str, _prefix: &str, name: &str) {
+    let head = key
+        .strip_suffix(&format!("-{name}"))
+        .unwrap_or_else(|| panic!("key inesperada: {key} (nombre {name})"));
+    let ms = &head[head.len() - 13..];
+    assert!(ms.chars().all(|c| c.is_ascii_digit()), "{key}");
 }
 
 fn url_of(key: &str) -> String {
@@ -85,7 +94,7 @@ async fn valid_images_are_stored_under_the_route_prefix_with_a_sanitized_name(po
                     .filter(|k| !before.contains(k))
                     .collect();
             assert_eq!(keys.len(), 1, "{uri} {filename}: {keys:?}");
-            assert_stored_name(&keys[0], prefix, name);
+            assert_key_name(&keys[0], prefix, name);
             let (stored, stored_type) = w.h.storage.get(&keys[0]).unwrap();
             assert_eq!(&stored, bytes, "{uri} {filename}");
             assert_eq!(&stored_type, content_type, "{uri} {filename}");
@@ -126,7 +135,7 @@ async fn the_sniffed_format_may_differ_from_the_extension_if_it_is_allowed(pool:
 #[sqlx::test(migrations = "./migrations")]
 async fn a_request_without_a_file_is_missing_file(pool: PgPool) {
     let w = world(pool).await;
-    let before = banner_rows(&w.h.pool).await;
+    let before = admin_store(&w).await;
     for (uri, _) in ROUTES {
         let text_only = w
             .upload_parts(uri, &[text_part("otro", "texto"), text_part("id", "b1")])
@@ -149,7 +158,7 @@ async fn a_request_without_a_file_is_missing_file(pool: PgPool) {
 #[sqlx::test(migrations = "./migrations")]
 async fn a_wrong_field_name_is_a_multer_style_error(pool: PgPool) {
     let w = world(pool).await;
-    let before = banner_rows(&w.h.pool).await;
+    let before = admin_store(&w).await;
     for (uri, _) in ROUTES {
         for field in ["image", "files", "File", "archivo", "business_image"] {
             let reply = w
@@ -166,7 +175,7 @@ async fn a_wrong_field_name_is_a_multer_style_error(pool: PgPool) {
 #[sqlx::test(migrations = "./migrations")]
 async fn two_files_are_an_unexpected_field(pool: PgPool) {
     let w = world(pool).await;
-    let before = banner_rows(&w.h.pool).await;
+    let before = admin_store(&w).await;
     for (uri, _) in ROUTES {
         let reply = w
             .upload_parts(
@@ -185,7 +194,7 @@ async fn two_files_are_an_unexpected_field(pool: PgPool) {
 #[sqlx::test(migrations = "./migrations")]
 async fn a_non_image_mimetype_or_extension_is_a_format_error(pool: PgPool) {
     let w = world(pool).await;
-    let before = banner_rows(&w.h.pool).await;
+    let before = admin_store(&w).await;
     let cases: Vec<(&str, &str, &str)> = vec![
         ("foto.png", "text/plain", ONLY_IMAGES),
         ("foto.png", "application/octet-stream", ONLY_IMAGES),
@@ -212,7 +221,7 @@ async fn a_non_image_mimetype_or_extension_is_a_format_error(pool: PgPool) {
 #[sqlx::test(migrations = "./migrations")]
 async fn content_that_is_not_an_allowed_image_is_rejected_by_its_magic_bytes(pool: PgPool) {
     let w = world(pool).await;
-    let before = banner_rows(&w.h.pool).await;
+    let before = admin_store(&w).await;
     let mut bmp = b"BM".to_vec();
     bmp.extend_from_slice(&[
         0x3A, 0, 0, 0, 0, 0, 0, 0, 0x36, 0, 0, 0, 0x28, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0,
@@ -257,7 +266,7 @@ async fn content_that_is_not_an_allowed_image_is_rejected_by_its_magic_bytes(poo
 #[sqlx::test(migrations = "./migrations")]
 async fn more_than_30mb_is_too_large_and_exactly_30mb_is_accepted(pool: PgPool) {
     let w = world(pool).await;
-    let before = banner_rows(&w.h.pool).await;
+    let before = admin_store(&w).await;
     for (uri, _) in ROUTES {
         let reply = w
             .upload(uri, "foto.png", "image/png", padded(png(), LIMIT + 1))
@@ -286,7 +295,7 @@ async fn more_than_30mb_is_too_large_and_exactly_30mb_is_accepted(pool: PgPool) 
 async fn a_failing_storage_is_a_500_image_upload_failed_and_changes_nothing(pool: PgPool) {
     let h = Harness::with_storage(dev_config(), pool, MemStorage::failing());
     let w = world_with(h).await;
-    let before = banner_rows(&w.h.pool).await;
+    let before = admin_store(&w).await;
     for (uri, _) in ROUTES {
         let reply = w.upload(uri, "foto.png", "image/png", png()).await;
         assert_app_error(
@@ -296,7 +305,7 @@ async fn a_failing_storage_is_a_500_image_upload_failed_and_changes_nothing(pool
             "Error al subir la imagen",
         );
     }
-    assert_eq!(banner_rows(&w.h.pool).await, before);
+    assert_eq!(admin_store(&w).await, before);
 }
 
 #[sqlx::test(migrations = "./migrations")]
@@ -333,7 +342,7 @@ async fn uploads_never_write_to_the_local_disk(pool: PgPool) {
 #[sqlx::test(migrations = "./migrations")]
 async fn uploads_require_an_active_admin_before_reading_the_body(pool: PgPool) {
     let w = world(pool).await;
-    let before = banner_rows(&w.h.pool).await;
+    let before = admin_store(&w).await;
     let big = padded(png(), LIMIT + 1);
     for (uri, _) in ROUTES {
         let no_token =
@@ -374,24 +383,17 @@ async fn uploads_require_an_active_admin_before_reading_the_body(pool: PgPool) {
         let inactive = w.upload(uri, "foto.png", "image/png", png()).await;
         assert_auth_error(&inactive, 403, "account_inactive");
     }
+    set_active(&w.h.pool, w.admin.id, true).await;
     w.nothing_was_saved(&before).await;
 }
 
 #[sqlx::test(migrations = "./migrations")]
-async fn the_answer_is_only_success_and_url_and_the_saved_banner_is_left_alone(pool: PgPool) {
+async fn the_answer_is_only_success_and_url_and_the_saved_store_is_left_alone(pool: PgPool) {
     let w = world(pool).await;
-    let saved = w
-        .send_json(
-            "PUT",
-            "/api/banner",
-            &json!({"banner": {"variant": "none"}}),
-        )
-        .await;
-    assert_eq!(saved.status.as_u16(), 200, "{}", saved.text());
-    let before = banner_rows(&w.h.pool).await;
+    let saved = edit(&w, |store| store["palette"] = json!("bordo")).await;
     let reply = w.upload(BANNER, "banner.webp", "image/webp", webp()).await;
     assert_eq!(reply.status.as_u16(), 200, "{}", reply.text());
     let key = w.h.storage.keys().pop().unwrap();
     assert_eq!(reply.json(), json!({"success": true, "url": url_of(&key)}));
-    assert_eq!(banner_rows(&w.h.pool).await, before);
+    assert_eq!(admin_store(&w).await, saved);
 }

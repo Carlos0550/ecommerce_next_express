@@ -12,6 +12,7 @@ export interface LocalCartItem {
   price: number;
   image?: string;
   stock?: number;
+  unavailable?: boolean;
 }
 
 interface CartState {
@@ -20,6 +21,7 @@ interface CartState {
   setQty: (product_id: number, qty: number) => void;
   remove: (product_id: number) => void;
   clear: () => void;
+  syncProducts: (products: Product[], checkedIds?: number[]) => boolean;
   count: () => number;
   subtotal: () => number;
 }
@@ -38,7 +40,15 @@ export const useCartStore = create<CartState>()(
         const stock = typeof p.stock === "number" ? p.stock : undefined;
         if (idx >= 0) {
           const nextQty = capToStock(items[idx].quantity + qty, stock);
-          items[idx] = { ...items[idx], quantity: nextQty, stock };
+          items[idx] = {
+            ...items[idx],
+            quantity: nextQty,
+            stock,
+            price,
+            title: p.title,
+            image: p.images?.[0]?.url ?? items[idx].image,
+            unavailable: false,
+          };
         } else {
           items.push({
             product_id: p.id,
@@ -63,8 +73,38 @@ export const useCartStore = create<CartState>()(
       },
       remove: (id) => set({ items: get().items.filter((i) => i.product_id !== id) }),
       clear: () => set({ items: [] }),
-      count: () => get().items.reduce((n, i) => n + i.quantity, 0),
-      subtotal: () => get().items.reduce((n, i) => n + i.price * i.quantity, 0),
+      syncProducts: (products, checkedIds) => {
+        const byId = new Map(products.map((p) => [p.id, p]));
+        const checked = new Set(checkedIds ?? products.map((p) => p.id));
+        let changed = false;
+        let dirty = false;
+        const items = get().items.map((i) => {
+          const p = byId.get(i.product_id);
+          if (!p) {
+            if (!checked.has(i.product_id) || i.unavailable) return i;
+            changed = true;
+            return { ...i, unavailable: true };
+          }
+          const price = Number(p.price) || 0;
+          const stock = typeof p.stock === "number" ? p.stock : i.stock;
+          const quantity = capToStock(i.quantity, stock);
+          const image = p.images?.[0]?.url ?? i.image;
+          if (price !== i.price || quantity !== i.quantity || i.unavailable) changed = true;
+          if (
+            stock !== i.stock ||
+            p.title !== i.title ||
+            image !== i.image
+          ) {
+            dirty = true;
+          }
+          return { ...i, price, stock, quantity, title: p.title, image, unavailable: false };
+        });
+        if (changed || dirty) set({ items: items.filter((i) => i.unavailable || i.quantity > 0) });
+        return changed;
+      },
+      count: () => get().items.reduce((n, i) => (i.unavailable ? n : n + i.quantity), 0),
+      subtotal: () =>
+        get().items.reduce((n, i) => (i.unavailable ? n : n + i.price * i.quantity), 0),
     }),
     { name: "cinnamon-cart" }
   )

@@ -1,50 +1,81 @@
 "use client";
 
-import { forwardRef, useEffect, useState } from "react";
+import { forwardRef, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
+import { AxiosError } from "axios";
 import { api, unwrapError } from "@/lib/api";
 import { useCartStore } from "@/stores/cart.store";
 import { useAuthStore } from "@/stores/auth.store";
-import { Icon } from "@/components/brand";
 import { BankDataDisplay } from "@/components/shop/bank-data-display";
+import { DeliveryPicker } from "@/components/shop/delivery-picker";
+import { ShopIcon } from "@/components/shop/shop-icon";
+import { StoreClosed } from "@/components/shop/store-closed";
 import { BANK_ACCOUNTS_KEY, fetchBankAccounts } from "@/lib/shop/bank-accounts";
-import { formatARS, cn } from "@/lib/utils";
+import { deliveryCost } from "@/lib/shop/store-config";
+import { STORE_KEY, useStoreQuery } from "@/lib/shop/use-store";
+import { CART_CHANGED_NOTICE, useCartSync } from "@/lib/shop/use-cart-sync";
+import { formatARS } from "@/lib/utils";
 import type { User } from "@/lib/types";
 
-const Schema = z.object({
+const BaseSchema = z.object({
   name: z.string().min(2, "Requerido"),
   email: z.string().email("Email inválido"),
   phone: z.string().optional(),
+});
+const AddressSchema = BaseSchema.extend({
   street: z.string().min(3, "Requerido"),
   city: z.string().min(2, "Requerido"),
   postal_code: z.string().min(3, "Requerido"),
 });
-type Input = z.infer<typeof Schema>;
 
-const PAYMENTS = [
-  { k: "TRANSFERENCIA", label: "Transferencia", icon: "wallet" as const, sub: "CBU al confirmar" },
-  { k: "EFECTIVO", label: "Efectivo", icon: "cash" as const, sub: "Paga al retirar" },
-];
+type Input = {
+  name: string;
+  email: string;
+  phone?: string;
+  street?: string;
+  city?: string;
+  postal_code?: string;
+};
+
+const DELIVERY_REQUIRED = "Elegí una forma de entrega";
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const items = useCartStore((s) => s.items);
+  const qc = useQueryClient();
+  const allItems = useCartStore((s) => s.items);
+  const items = useMemo(() => allItems.filter((i) => !i.unavailable), [allItems]);
+  const { changed, sync } = useCartSync();
   const clear = useCartStore((s) => s.clear);
   const token = useAuthStore((s) => s.token);
   const storedUser = useAuthStore((s) => s.user);
+  const storeQ = useStoreQuery();
   const accountsQ = useQuery({ queryKey: BANK_ACCOUNTS_KEY, queryFn: fetchBankAccounts });
   const bankAccounts = accountsQ.data ?? [];
-  const [method, setMethod] = useState(PAYMENTS[0].k);
+  const [method, setMethod] = useState("TRANSFERENCIA");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [receiptError, setReceiptError] = useState("");
+  const [deliveryId, setDeliveryId] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [done, setDone] = useState(false);
 
-  const total = items.reduce((n, i) => n + i.price * i.quantity, 0);
+  const subtotal = items.reduce((n, i) => n + i.price * i.quantity, 0);
+  const options = useMemo(
+    () => (storeQ.data?.delivery_options ?? []).filter((o) => o.active !== false),
+    [storeQ.data],
+  );
+  const storeReady = storeQ.isSuccess;
+  const hasOptions = options.length > 0;
+  const selected = options.find((o) => o.id === deliveryId);
+  const needsAddress = storeReady && (!hasOptions || selected?.kind === "shipping");
+  const coordinate = storeReady && (!hasOptions || selected?.pricing === "arrange");
+  const cost = selected ? deliveryCost(selected, subtotal) : 0;
+  const total = subtotal + cost;
 
   const meQ = useQuery({
     queryKey: ["shop", "me"],
@@ -56,8 +87,15 @@ export default function CheckoutPage() {
   });
   const user = meQ.data ?? storedUser;
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<Input>({
-    resolver: zodResolver(Schema),
+  const resolver = zodResolver(needsAddress ? AddressSchema : BaseSchema) as Resolver<Input>;
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<Input>({
+    resolver,
     defaultValues: {
       name: storedUser?.name ?? "",
       email: storedUser?.email ?? "",
@@ -85,7 +123,11 @@ export default function CheckoutPage() {
       const { data } = await api.post("/orders/create", {
         items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
         payment_method: method,
-        customer,
+        customer: needsAddress
+          ? customer
+          : { name: customer.name, email: customer.email, phone: customer.phone },
+        ...(hasOptions ? { delivery_option_id: deliveryId } : {}),
+        expected_total: total,
       });
       const orderId: string | undefined = data?.order_id;
       if (method === "TRANSFERENCIA") {
@@ -102,256 +144,358 @@ export default function CheckoutPage() {
     onSuccess: () => {
       toast.success("¡Orden creada!");
       clear();
-      setShowSuccessModal(true);
+      setDone(true);
     },
-    onError: (err) => toast.error(unwrapError(err)),
+    onError: (err) => {
+      toast.error(unwrapError(err));
+      const code = err instanceof AxiosError ? (err.response?.data as { error?: string })?.error : undefined;
+      if (code === "total_changed" || code === "delivery_unavailable" || code === "insufficient_stock") {
+        qc.invalidateQueries({ queryKey: STORE_KEY });
+        if (code !== "delivery_unavailable") void sync();
+      } else if (code === "store_closed") {
+        qc.invalidateQueries({ queryKey: STORE_KEY });
+        router.refresh();
+      }
+    },
   });
 
-  const onSubmit = (d: Input) => {
+  const deliveryError = submitted && hasOptions && !selected ? DELIVERY_REQUIRED : undefined;
+
+  const onValid = (d: Input) => {
+    if (!storeReady || items.length === 0) return;
+    if (hasOptions && !selected) return;
     if (method === "TRANSFERENCIA" && !receiptFile) {
-      toast.error("Tenés que adjuntar el comprobante de transferencia");
+      setReceiptError("Tenés que adjuntar el comprobante de transferencia");
       return;
     }
+    setReceiptError("");
     createMut.mutate(d);
   };
 
-  if (items.length === 0 && !showSuccessModal) {
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    setSubmitted(true);
+    return handleSubmit(onValid)(e);
+  };
+
+  if (storeQ.data?.visible === false) return <StoreClosed />;
+
+  if (done) {
     return (
-      <div className="mx-auto max-w-[600px] px-4 pt-16 text-center">
-        <p className="text-[14px] text-[var(--color-text-dim)]">
-          Tu carrito está vacío.
-        </p>
-        <Link
-          href="/"
-          className="mt-4 inline-flex h-11 items-center rounded-xl bg-[var(--color-accent)] px-5 text-[13px] font-semibold text-[var(--color-button-text)]"
-        >
-          Ver productos
-        </Link>
+      <div className="cont">
+        <div className="gracias">
+          <span className="marca-ok">
+            <ShopIcon name="check" />
+          </span>
+          <h1>¡Gracias por tu compra!</h1>
+          <p>Un administrador se va a poner en contacto para concretar tu orden.</p>
+          <p>Te invitamos a revisar tu correo electrónico para ver el resumen de tu compra.</p>
+          <button type="button" className="btn" onClick={() => router.push("/")}>
+            Volver a la tienda
+          </button>
+        </div>
       </div>
     );
   }
 
-  return (
-    <form
-      onSubmit={handleSubmit(onSubmit)}
-      className="mx-auto max-w-[1280px] px-4 pb-32 pt-4 md:px-10 md:pt-8"
-    >
-      <Link
-        href="/cart"
-        className="mb-3 inline-flex items-center gap-1.5 text-[12px] text-[var(--color-text-dim)]"
-      >
-        <Icon name="back" size={13} /> Volver al carrito
-      </Link>
-      <h1 className="mb-5 font-grotesk text-[24px] font-semibold tracking-[-0.5px] md:text-[28px]">
-        Checkout
-      </h1>
-
-      {showSuccessModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-          <div className="w-full max-w-[420px] rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-6 text-center shadow-xl">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-accent-soft)]">
-              <Icon name="check" size={24} className="text-[var(--color-accent)]" />
-            </div>
-            <h2 className="mb-2 font-grotesk text-[20px] font-semibold tracking-[-0.3px]">
-              ¡Gracias por tu compra!
-            </h2>
-            <p className="mb-1 text-[13px] leading-relaxed text-[var(--color-text-dim)]">
-              En unos momentos un administrador se pondrá en contacto para concretar tu orden.
-            </p>
-            <p className="mb-6 text-[13px] leading-relaxed text-[var(--color-text-dim)]">
-              Te invitamos a revisar tu correo electrónico para ver el resumen de tu compra.
-            </p>
-            <button
-              type="button"
-              onClick={() => router.push("/")}
-              className="inline-flex h-11 items-center justify-center rounded-xl bg-[var(--color-accent)] px-6 text-[13px] font-semibold text-[var(--color-button-text)] hover:bg-[var(--color-accent-strong)]"
-            >
-              Volver a la tienda
-            </button>
-          </div>
+  if (allItems.length === 0) {
+    return (
+      <div className="cont">
+        <div className="pg-t">
+          <h1>Checkout</h1>
         </div>
+        <div className="vacio">
+          <h2>No hay nada para pagar</h2>
+          <p>Tu carrito está vacío.</p>
+          <Link className="btn" href="/">
+            Ver productos
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const efectivoNota =
+    selected?.kind === "pickup"
+      ? "Pagás al retirar"
+      : selected?.kind === "shipping"
+        ? "Pagás al recibir"
+        : "Pagás al retirar o al recibir";
+  const transferNota = accountsQ.isPending
+    ? "Cargando…"
+    : bankAccounts.length > 0
+      ? "CBU/Alias disponibles"
+      : "No disponible";
+  const payLabel = createMut.isPending
+    ? "Procesando…"
+    : `Pagar ${formatARS(total)}${coordinate ? " + envío" : ""}`;
+
+  return (
+    <div className="cont">
+      <nav className="mig" aria-label="Ruta">
+        <Link href="/">Inicio</Link>
+        <span>/</span>
+        <Link href="/cart">Carrito</Link>
+        <span>/</span>
+        <span aria-current="page">Checkout</span>
+      </nav>
+      <div className="pg-t">
+        <h1>Checkout</h1>
+      </div>
+      {changed && (
+        <p className="res-falta" role="status" style={{ marginBottom: 20 }}>
+          {CART_CHANGED_NOTICE}
+        </p>
       )}
-
-      <div className="grid gap-5 md:grid-cols-[1fr_360px]">
-        <div className="flex flex-col gap-4">
-          <Card title="1 · Dirección de envío">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <Field label="Nombre completo" error={errors.name?.message} {...register("name")} />
-              <Field label="Teléfono" {...register("phone")} />
-              <div className="md:col-span-2">
-                <Field label="Dirección" error={errors.street?.message} {...register("street")} />
-              </div>
-              <Field label="Ciudad" error={errors.city?.message} {...register("city")} />
-              <Field label="Código postal" error={errors.postal_code?.message} {...register("postal_code")} />
-              <div className="md:col-span-2">
-                <Field label="Email" type="email" error={errors.email?.message} {...register("email")} />
-              </div>
+      {items.length === 0 && (
+        <p className="err" role="alert" style={{ marginBottom: 20 }}>
+          Ya no hay productos disponibles en tu carrito. <Link href="/cart">Volver al carrito</Link>
+        </p>
+      )}
+      <form className="co" onSubmit={onSubmit} noValidate>
+        <div>
+          <section className="paso">
+            <h2>
+              <span>1</span>Datos de contacto
+            </h2>
+            <div className="campos">
+              <Field
+                label="Nombre completo"
+                wide
+                autoComplete="name"
+                error={errors.name?.message}
+                {...register("name")}
+              />
+              <Field label="Teléfono" type="tel" autoComplete="tel" {...register("phone")} />
+              <Field
+                label="Email"
+                type="email"
+                autoComplete="email"
+                error={errors.email?.message}
+                {...register("email")}
+              />
             </div>
-          </Card>
+          </section>
 
-          <Card title="2 · Método de pago">
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-              {PAYMENTS.map((m) => {
-                const sub =
-                  m.k === "TRANSFERENCIA"
-                    ? accountsQ.isPending
-                      ? "Cargando…"
-                      : bankAccounts.length > 0
-                        ? "CBU/Alias disponibles"
-                        : "No disponible"
-                    : m.sub;
-                return (
-                  <button
-                    key={m.k}
-                    type="button"
-                    onClick={() => setMethod(m.k)}
-                    className={cn(
-                      "flex items-center gap-3 rounded-2xl border p-3.5 text-left transition md:flex-col md:items-center md:text-center",
-                      method === m.k
-                        ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]"
-                        : "border-[var(--color-border)] bg-[var(--color-bg-card)] hover:border-[var(--color-border-strong)]"
-                    )}
-                  >
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--color-bg-input)]">
-                      <Icon
-                        name={m.icon}
-                        size={16}
-                        className={
-                          method === m.k ? "text-[var(--color-accent)]" : "text-[var(--color-text-dim)]"
-                        }
-                      />
-                    </div>
-                    <div className="md:mt-1">
-                      <div className="text-[13px] font-medium">{m.label}</div>
-                      <div className="text-[11px] text-[var(--color-text-dim)]">{sub}</div>
-                    </div>
-                  </button>
-                );
-              })}
+          <section className="paso">
+            <h2>
+              <span>2</span>Entrega
+            </h2>
+            {storeQ.isError ? (
+              <div className="aviso-carga" role="alert">
+                No pudimos cargar las formas de entrega.
+                <button type="button" className="btn linea" onClick={() => storeQ.refetch()}>
+                  Reintentar
+                </button>
+              </div>
+            ) : !storeReady ? (
+              <div className="aviso-carga">Cargando formas de entrega…</div>
+            ) : hasOptions ? (
+              <DeliveryPicker
+                options={options}
+                value={deliveryId}
+                onChange={setDeliveryId}
+                subtotal={subtotal}
+                error={deliveryError}
+              />
+            ) : (
+              <div className="opcion">
+                <span />
+                <span>
+                  <b>Entrega a coordinar</b>
+                  <small>Nos ponemos de acuerdo cuando confirmes la compra</small>
+                </span>
+                <span />
+              </div>
+            )}
+            {needsAddress && (
+              <div className="ext">
+                <div className="campos">
+                  <Field
+                    label="Dirección"
+                    wide
+                    autoComplete="street-address"
+                    error={errors.street?.message}
+                    {...register("street")}
+                  />
+                  <Field
+                    label="Ciudad"
+                    autoComplete="address-level2"
+                    error={errors.city?.message}
+                    {...register("city")}
+                  />
+                  <Field
+                    label="Código postal"
+                    autoComplete="postal-code"
+                    inputMode="numeric"
+                    error={errors.postal_code?.message}
+                    {...register("postal_code")}
+                  />
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section className="paso">
+            <h2>
+              <span>3</span>Método de pago
+            </h2>
+            <div role="radiogroup" aria-label="Método de pago">
+              <label className="opcion">
+                <input
+                  type="radio"
+                  name="pago"
+                  value="TRANSFERENCIA"
+                  checked={method === "TRANSFERENCIA"}
+                  onChange={() => setMethod("TRANSFERENCIA")}
+                />
+                <span>
+                  <b>Transferencia</b>
+                  <small>{transferNota}</small>
+                </span>
+                <span />
+              </label>
+              <label className="opcion">
+                <input
+                  type="radio"
+                  name="pago"
+                  value="EFECTIVO"
+                  checked={method === "EFECTIVO"}
+                  onChange={() => setMethod("EFECTIVO")}
+                />
+                <span>
+                  <b>Efectivo</b>
+                  <small>{efectivoNota}</small>
+                </span>
+                <span />
+              </label>
             </div>
             {method === "TRANSFERENCIA" && (
-              <>
+              <div className="ext">
                 {accountsQ.isPending ? (
-                  <div className="mt-4 rounded-xl bg-[var(--color-bg-input)] p-4 text-[12px] text-[var(--color-text-dim)]">
-                    Cargando datos para transferencia…
-                  </div>
+                  <div className="aviso-carga">Cargando datos para transferencia…</div>
                 ) : accountsQ.isError ? (
-                  <div
-                    role="alert"
-                    className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--color-border-strong)] bg-[var(--color-bg-input)] p-4 text-[12px] text-[var(--color-text-dim)]"
-                  >
+                  <div className="aviso-carga" role="alert">
                     No pudimos cargar los datos para transferencia.
-                    <button
-                      type="button"
-                      onClick={() => accountsQ.refetch()}
-                      className="shrink-0 rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 font-semibold text-[var(--color-text)]"
-                    >
+                    <button type="button" className="btn linea" onClick={() => accountsQ.refetch()}>
                       Reintentar
                     </button>
                   </div>
                 ) : (
                   <BankDataDisplay accounts={bankAccounts} />
                 )}
-                <div className="mt-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-input)] p-3.5">
-                  <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.5px] text-[var(--color-text-dim)]">
+                <div className={`campo${receiptError ? " error" : ""}`}>
+                  <span className="lbl" id="l-comp">
                     Comprobante de transferencia
-                  </div>
-                  <p className="mb-2 text-[11px] text-[var(--color-text-dim)]">
+                  </span>
+                  <p className="nota-banc">
                     Subí una imagen del comprobante. Es obligatorio para confirmar tu pedido.
                   </p>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    required
-                    onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
-                    className="block w-full text-[12px] text-[var(--color-text)] file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-[var(--color-accent)] file:px-3 file:py-1.5 file:text-[12px] file:font-semibold file:text-[var(--color-button-text)] hover:file:bg-[var(--color-accent-strong)]"
-                  />
-                  {receiptFile && (
-                    <div className="mt-2 truncate text-[11px] text-[var(--color-success)]">
-                      Archivo: {receiptFile.name}
-                    </div>
+                  <div className="archivo">
+                    <input
+                      id="f-comp"
+                      className="archivo-in"
+                      type="file"
+                      accept="image/*"
+                      aria-labelledby="l-comp"
+                      aria-invalid={receiptError ? true : undefined}
+                      aria-describedby={receiptError ? "e-comp" : undefined}
+                      onChange={(e) => {
+                        setReceiptFile(e.target.files?.[0] ?? null);
+                        setReceiptError("");
+                      }}
+                    />
+                    <label htmlFor="f-comp" className="btn linea">
+                      Elegir archivo
+                    </label>
+                    <span className="archivo-n">
+                      {receiptFile ? `Archivo: ${receiptFile.name}` : "Ningún archivo elegido"}
+                    </span>
+                  </div>
+                  {receiptError && (
+                    <span className="err" id="e-comp" role="alert">
+                      {receiptError}
+                    </span>
                   )}
                 </div>
-              </>
+              </div>
             )}
-          </Card>
+          </section>
         </div>
 
-        <aside className="h-fit rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-5">
-          <div className="mb-4 text-[11px] font-semibold uppercase tracking-[1px] text-[var(--color-text-dim)]">
-            Tu orden
-          </div>
-          <div className="flex flex-col gap-2">
+        <aside className="resumen" aria-label="Resumen de la compra">
+          <h2>Resumen</h2>
+          <div className="res-items">
             {items.map((i) => (
-              <div
-                key={i.product_id}
-                className="flex items-center justify-between text-[13px]"
-              >
-                <span className="truncate pr-2">
-                  {i.quantity}× {i.title}
+              <div className="res-it" key={i.product_id}>
+                <span>
+                  {i.title} × {i.quantity}
                 </span>
-                <span className="font-grotesk font-semibold">
-                  {formatARS(i.price * i.quantity)}
-                </span>
+                <span>{formatARS(i.price * i.quantity)}</span>
               </div>
             ))}
           </div>
-          <div className="my-3 h-px bg-[var(--color-border)]" />
-          <div className="flex items-center justify-between">
-            <span className="text-[14px] font-semibold">Total</span>
-            <span className="font-grotesk text-[20px] font-semibold">
-              {formatARS(total)}
+          <div className="res-f">
+            <span>Subtotal</span>
+            <span>{formatARS(subtotal)}</span>
+          </div>
+          <div className="res-f">
+            <span>{selected ? `Entrega · ${selected.name}` : "Entrega"}</span>
+            <span>
+              {selected
+                ? selected.pricing === "arrange"
+                  ? "A coordinar"
+                  : cost === 0
+                    ? "Gratis"
+                    : formatARS(cost)
+                : storeReady && !hasOptions
+                  ? "A coordinar"
+                  : "Elegila en el paso 2"}
             </span>
           </div>
+          <div className="res-f total">
+            <span>Total</span>
+            <span>{formatARS(total)}</span>
+          </div>
+          {coordinate && <p className="res-nota">+ envío a coordinar</p>}
           <button
             type="submit"
-            disabled={createMut.isPending}
-            className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-accent)] text-[14px] font-semibold text-[var(--color-button-text)] hover:bg-[var(--color-accent-strong)] disabled:opacity-60"
+            className="btn bloque"
+            disabled={createMut.isPending || !storeReady || items.length === 0}
           >
-            {createMut.isPending ? "Procesando…" : `Pagar ${formatARS(total)}`}
+            {payLabel}
           </button>
         </aside>
-      </div>
-    </form>
-  );
-}
-
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-5">
-      <div className="mb-4 text-[11px] font-semibold uppercase tracking-[1px] text-[var(--color-text-dim)]">
-        {title}
-      </div>
-      {children}
-    </section>
+      </form>
+    </div>
   );
 }
 
 type FieldProps = React.InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   error?: string;
+  wide?: boolean;
 };
 
 const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
-  { label, error, ...props },
-  ref
+  { label, error, wide, id, ...props },
+  ref,
 ) {
+  const fieldId = id ?? `f-${props.name}`;
   return (
-    <label className="block">
-      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.5px] text-[var(--color-text-dim)]">
-        {label}
-      </div>
+    <div className={`campo${wide ? " ancho" : ""}${error ? " error" : ""}`}>
+      <label htmlFor={fieldId}>{label}</label>
       <input
+        id={fieldId}
         ref={ref}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `e-${props.name}` : undefined}
         {...props}
-        className={cn(
-          "h-11 w-full rounded-xl border bg-[var(--color-bg-input)] px-3 text-[13px] text-[var(--color-text)] outline-none transition focus:border-[var(--color-accent)]",
-          error ? "border-[var(--color-danger)]" : "border-[var(--color-border)]"
-        )}
       />
       {error && (
-        <div className="mt-1 text-[11px] text-[var(--color-danger)]">{error}</div>
+        <span className="err" id={`e-${props.name}`} role="alert">
+          {error}
+        </span>
       )}
-    </label>
+    </div>
   );
 });

@@ -1,20 +1,23 @@
-import { Suspense } from "react";
-import { ShopHeader } from "@/components/shop/shop-header";
-import { ShopBottomBar } from "@/components/shop/shop-bottom-bar";
-import { ShopFooter } from "@/components/shop/shop-footer";
-import { fetchPublicCategories } from "@/lib/shop/server";
+import { ShopChrome } from "@/components/shop/shop-chrome";
+import { ShopScope } from "@/components/shop/shop-scope";
+import { fetchPublicCategories, fetchStore } from "@/lib/shop/server";
+import { DEFAULT_STORE, isPalette, isStoreOpen } from "@/lib/shop/store-config";
 
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
-  const categories = await fetchPublicCategories();
+  const [fetched, categories] = await Promise.all([fetchStore(), fetchPublicCategories()]);
+  const store = fetched ?? DEFAULT_STORE;
+  const closed = !isStoreOpen(fetched);
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)]">
-      <Suspense fallback={null}>
-        <ShopHeader categories={categories} />
-      </Suspense>
-      <main className="pb-24 md:pb-0">{children}</main>
-      <ShopFooter />
-      <ShopBottomBar />
-    </div>
+    <ShopScope palette={isPalette(store.palette) ? store.palette : DEFAULT_STORE.palette}>
+      <ShopChrome
+        closed={closed}
+        announcement={store.announcement ?? DEFAULT_STORE.announcement}
+        categories={closed ? [] : categories}
+        deliveryOptions={store.delivery_options ?? []}
+      >
+        {children}
+      </ShopChrome>
+    </ShopScope>
   );
 }

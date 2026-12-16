@@ -12,6 +12,7 @@ use serde_json::{Map, Value, json};
 
 use super::users::{param, query_params};
 use crate::auth::extract::AdminUser;
+use crate::egresos::schema::query_number;
 use crate::error::AppError;
 use crate::http::upload::{
     MAX_BODY_BYTES, Upload, UploadError, check_magic_bytes, is_multipart_request, read_uploads,
@@ -56,6 +57,12 @@ pub fn router() -> Router<AppState> {
         &format!("{base}/public/categories"),
         get(public_categories),
     );
+    router = both(
+        router,
+        &format!("{base}/public/best-sellers"),
+        get(best_sellers),
+    );
+    router = both(router, &format!("{base}/public/selection"), get(selection));
     router = both(
         router,
         &format!("{base}/public/{{id}}"),
@@ -389,6 +396,29 @@ async fn public_list(State(state): State<AppState>, RawQuery(raw): RawQuery) -> 
         sort_order,
     };
     Ok(Json(products::list_products(&state, query).await?))
+}
+
+async fn best_sellers(State(state): State<AppState>, RawQuery(raw): RawQuery) -> Reply {
+    let params = query_params(raw);
+    let limit = param(&params, "limit")
+        .filter(|text| !text.trim().is_empty())
+        .and_then(|text| query_number(&text))
+        .filter(|n| n.is_finite())
+        .map_or(8, |n| n.trunc().clamp(1.0, 8.0) as i64);
+    Ok(Json(products::best_sellers(&state, limit).await?))
+}
+
+async fn selection(State(state): State<AppState>, RawQuery(raw): RawQuery) -> Reply {
+    let params = query_params(raw);
+    let mut ids: Vec<String> = Vec::new();
+    for id in param(&params, "ids").unwrap_or_default().split(',') {
+        let id = id.trim();
+        if !id.is_empty() && !ids.iter().any(|known| known == id) {
+            ids.push(id.to_string());
+        }
+    }
+    ids.truncate(8);
+    Ok(Json(products::selection(&state, &ids).await?))
 }
 
 async fn public_product(State(state): State<AppState>, Path(id): Path<String>) -> Reply {

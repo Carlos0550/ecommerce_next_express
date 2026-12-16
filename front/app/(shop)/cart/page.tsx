@@ -1,162 +1,153 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { toast } from "sonner";
 import { useCartStore } from "@/stores/cart.store";
-import { ProductImg, Icon } from "@/components/brand";
+import { ShopIcon } from "@/components/shop/shop-icon";
+import { StoreClosed } from "@/components/shop/store-closed";
+import { storageUrl } from "@/lib/api";
+import { freeShippingGap } from "@/lib/shop/store-config";
+import { useStoreQuery } from "@/lib/shop/use-store";
+import { CART_CHANGED_NOTICE, useCartSync } from "@/lib/shop/use-cart-sync";
 import { formatARS } from "@/lib/utils";
 
 export default function CartPage() {
   const items = useCartStore((s) => s.items);
   const setQty = useCartStore((s) => s.setQty);
   const remove = useCartStore((s) => s.remove);
+  const storeQ = useStoreQuery();
+  const { changed } = useCartSync();
 
-  const subtotal = items.reduce((n, i) => n + i.price * i.quantity, 0);
-  const shipping = subtotal > 20000 || subtotal === 0 ? 0 : 1200;
-  const total = subtotal + shipping;
+  const available = items.filter((i) => !i.unavailable);
+  const subtotal = available.reduce((n, i) => n + i.price * i.quantity, 0);
+  const count = available.reduce((n, i) => n + i.quantity, 0);
+  const gap = freeShippingGap(storeQ.data?.delivery_options ?? [], subtotal);
 
-  return (
-    <div className="mx-auto max-w-[1280px] px-4 pb-32 pt-4 md:px-10 md:pt-8">
-      <h1 className="mb-4 font-grotesk text-[24px] font-semibold tracking-[-0.5px] md:text-[28px]">
-        Mi carrito <span className="font-medium text-[var(--color-text-dim)]">({items.length})</span>
-      </h1>
+  if (storeQ.data?.visible === false) return <StoreClosed />;
 
-      {items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] px-6 py-16 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--color-accent-soft)]">
-            <Icon name="cart" size={24} className="text-[var(--color-accent)]" />
-          </div>
-          <div className="font-grotesk text-[18px] font-semibold">
-            Tu carrito está vacío
-          </div>
-          <p className="text-[13px] text-[var(--color-text-dim)]">
-            Sumá productos desde el catálogo.
-          </p>
-          <Link
-            href="/"
-            className="mt-2 inline-flex h-11 items-center gap-2 rounded-xl bg-[var(--color-accent)] px-5 text-[13px] font-semibold text-[var(--color-button-text)] hover:bg-[var(--color-accent-strong)]"
-          >
+  if (items.length === 0) {
+    return (
+      <div className="cont">
+        <div className="pg-t">
+          <h1>Tu carrito</h1>
+        </div>
+        <div className="vacio">
+          <h2>Tu carrito está vacío</h2>
+          <p>Sumá productos desde el catálogo y volvé para terminar la compra.</p>
+          <Link className="btn" href="/">
             Ver productos
           </Link>
         </div>
-      ) : (
-        <div className="grid gap-6 md:grid-cols-[1fr_360px]">
-          <div className="flex flex-col gap-2.5">
-            {items.map((item, idx) => (
-              <div
-                key={item.product_id}
-                className="flex gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-3"
-              >
-                <div className="h-20 w-20 shrink-0 md:h-24 md:w-24">
-                  <ProductImg
-                    label={item.title}
-                    image={item.image}
-                    tone={idx % 2 ? "pink" : "accent"}
-                    rounded={12}
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[14px] font-medium">{item.title}</div>
-                  <div className="mt-1 text-[12px] text-[var(--color-text-dim)]">
-                    {formatARS(item.price)} c/u
-                  </div>
-                  {typeof item.stock === "number" && (
-                    <div className="text-[11px] text-[var(--color-text-muted)]">
-                      Stock: {item.stock}
-                    </div>
-                  )}
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className="font-grotesk text-[15px] font-semibold">
-                      {formatARS(item.price * item.quantity)}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setQty(item.product_id, Math.max(1, item.quantity - 1))}
-                        disabled={item.quantity <= 1}
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-bg-input)] disabled:opacity-40"
-                      >
-                        <Icon name="minus" size={12} />
-                      </button>
-                      <span className="min-w-[20px] text-center font-grotesk text-[13px] font-semibold">
-                        {item.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (typeof item.stock === "number" && item.quantity >= item.stock) {
-                            toast.error(`Máximo disponible: ${item.stock}`);
-                            return;
-                          }
-                          setQty(item.product_id, item.quantity + 1);
-                        }}
-                        disabled={
-                          typeof item.stock === "number" && item.quantity >= item.stock
-                        }
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-text)] text-[var(--color-bg)] disabled:opacity-40"
-                      >
-                        <Icon name="plus" size={12} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => remove(item.product_id)}
-                  className="self-start p-1 text-[var(--color-text-muted)] hover:text-[var(--color-danger)]"
-                  aria-label="Quitar"
-                >
-                  <Icon name="close" size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
+      </div>
+    );
+  }
 
-          <aside className="h-fit rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-card)] p-5">
-            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[1px] text-[var(--color-text-dim)]">
-              Resumen
-            </div>
-            <Row label="Subtotal" value={formatARS(subtotal)} />
-            <Row
-              label="Envío"
-              value={shipping === 0 ? "Gratis" : formatARS(shipping)}
-            />
-            <div className="my-3 h-px bg-[var(--color-border)]" />
-            <Row label="Total" value={formatARS(total)} strong />
-            <Link
-              href="/checkout"
-              className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-accent)] text-[14px] font-semibold text-[var(--color-button-text)] hover:bg-[var(--color-accent-strong)]"
-            >
+  return (
+    <div className="cont">
+      <div className="pg-t">
+        <h1>Tu carrito</h1>
+        <p>
+          {count} {count === 1 ? "producto" : "productos"}
+        </p>
+      </div>
+      {changed && (
+        <p className="res-falta" role="status" style={{ marginBottom: 20 }}>
+          {CART_CHANGED_NOTICE}
+        </p>
+      )}
+      <div className="carrito">
+        <div>
+          {items.map((item) => {
+            const atMax = typeof item.stock === "number" && item.quantity >= item.stock;
+            return (
+              <div className="ci" key={item.product_id}>
+                <Link
+                  className={`ci-img${item.image ? "" : " sin-foto"}`}
+                  href={`/producto/${item.product_id}`}
+                  data-nombre={item.image ? undefined : item.title}
+                  aria-label={`Ver ${item.title}`}
+                >
+                  {item.image && (
+                    <Image src={storageUrl(item.image)} alt="" fill sizes="96px" />
+                  )}
+                </Link>
+                <div>
+                  <h3>{item.title}</h3>
+                  {item.unavailable ? (
+                    <p className="aviso-max" role="status">
+                      Ya no está disponible
+                    </p>
+                  ) : (
+                    <div className="un">{formatARS(item.price)} c/u</div>
+                  )}
+                  <div className="ci-ctl">
+                    {!item.unavailable && (
+                    <div className="cant" role="group" aria-label={`Cantidad de ${item.title}`}>
+                      <button
+                        type="button"
+                        aria-label="Menos"
+                        disabled={item.quantity <= 1}
+                        onClick={() => setQty(item.product_id, Math.max(1, item.quantity - 1))}
+                      >
+                        <ShopIcon name="minus" />
+                      </button>
+                      <output aria-live="polite">{item.quantity}</output>
+                      <button
+                        type="button"
+                        aria-label="Más"
+                        disabled={atMax}
+                        onClick={() => setQty(item.product_id, item.quantity + 1)}
+                      >
+                        <ShopIcon name="plus" />
+                      </button>
+                    </div>
+                    )}
+                    <button
+                      type="button"
+                      className="quitar"
+                      aria-label={`Quitar ${item.title}`}
+                      onClick={() => remove(item.product_id)}
+                    >
+                      Quitar
+                    </button>
+                  </div>
+                  {atMax && !item.unavailable && (
+                    <p className="aviso-max" role="status">
+                      Máximo disponible: {item.stock}
+                    </p>
+                  )}
+                </div>
+                <div className="ci-tot">{item.unavailable ? "" : formatARS(item.price * item.quantity)}</div>
+              </div>
+            );
+          })}
+        </div>
+        <aside className="resumen" aria-label="Resumen">
+          <h2>Resumen</h2>
+          <div className="res-f">
+            <span>Subtotal</span>
+            <span>{formatARS(subtotal)}</span>
+          </div>
+          <p className="res-nota">Entrega: la elegís en el siguiente paso</p>
+          {gap && (
+            <p className="res-falta">
+              Te faltan {formatARS(gap.missing)} para el envío gratis con «{gap.name}»
+            </p>
+          )}
+          {available.length === 0 ? (
+            <span className="btn bloque" aria-disabled="true">
+              Finalizar compra
+            </span>
+          ) : (
+            <Link className="btn bloque" href="/checkout">
               Finalizar compra
             </Link>
-          </aside>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className="flex items-center justify-between py-1.5">
-      <span
-        className={
-          strong
-            ? "text-[14px] font-semibold text-[var(--color-text)]"
-            : "text-[13px] text-[var(--color-text-dim)]"
-        }
-      >
-        {label}
-      </span>
-      <span
-        className={
-          strong
-            ? "font-grotesk text-[18px] font-semibold"
-            : "font-grotesk text-[14px] font-semibold"
-        }
-      >
-        {value}
-      </span>
+          )}
+          <Link className="btn linea bloque" href="/categoria">
+            Seguir comprando
+          </Link>
+        </aside>
+      </div>
     </div>
   );
 }

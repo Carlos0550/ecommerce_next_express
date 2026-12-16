@@ -116,28 +116,6 @@ export interface Sale {
   createdAt: string;
 }
 
-export type BannerVariant =
-  | "none"
-  | "split-grid"
-  | "split-single"
-  | "centered"
-  | "overlay";
-
-export type BannerImageSource = "auto-products" | "products" | "custom";
-
-export interface BannerConfig {
-  variant: BannerVariant;
-  eyebrow?: string;
-  title_main?: string;
-  title_accent?: string;
-  subtitle?: string;
-  cta_label?: string;
-  cta_href?: string;
-  image_source: BannerImageSource;
-  product_ids?: number[];
-  custom_images?: string[];
-}
-
 export interface BankData {
   id?: string | number;
   bank_name: string;

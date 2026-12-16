@@ -1,7 +1,7 @@
 export const ESPERA_REVALIDACION_MS = 500;
 
 const ESCRITURAS = new Set(["post", "put", "patch", "delete"]);
-const PREFIJOS = ["/products", "/sales", "/orders", "/banner"];
+const PREFIJOS = ["/products", "/sales", "/orders", "/store"];
 const EXCLUIDAS = [/^\/products\/draft(\/|$)/, /^\/orders\/[^/]+\/receipt$/];
 
 let pendiente: ReturnType<typeof setTimeout> | null = null;

@@ -22,7 +22,7 @@ const PRINCIPAL: NavItem[] = [
 ];
 
 const CONFIG: NavItem[] = [
-  { href: "/admin/banner", label: "Banner", icon: "image" },
+  { href: "/admin/tienda", label: "Tienda", icon: "home" },
   { href: "/admin/cuentas-bancarias", label: "Cuentas bancarias", icon: "card" },
   { href: "/admin/faq", label: "Preguntas frecuentes", icon: "help" },
 ];

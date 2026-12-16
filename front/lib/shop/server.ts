@@ -1,7 +1,11 @@
-import type { BannerConfig, Category, Product, FAQ } from "@/lib/types";
+import { cache } from "react";
+import { connection } from "next/server";
+import type { Category, Product, FAQ } from "@/lib/types";
+import type { Store } from "@/lib/shop/store-config";
 
 const SSR_API_URL =
   process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://backend:3000/api";
+const STORE_TIMEOUT_MS = 5000;
 
 function normalizeProduct<T extends { images?: unknown }>(p: T): T {
   const raw = (p as any)?.images;
@@ -13,10 +17,10 @@ function normalizeProduct<T extends { images?: unknown }>(p: T): T {
   return p;
 }
 
-async function getJson<T>(path: string, opts?: { tags?: string[]; revalidate?: number }): Promise<T | null> {
+async function getJson<T>(path: string): Promise<T | null> {
   try {
     const res = await fetch(`${SSR_API_URL}${path}`, {
-      next: { revalidate: opts?.revalidate ?? 60, tags: opts?.tags },
+      next: { revalidate: 60 },
     });
     if (!res.ok) return null;
     return (await res.json()) as T;
@@ -25,9 +29,53 @@ async function getJson<T>(path: string, opts?: { tags?: string[]; revalidate?: n
   }
 }
 
-export async function fetchBanner(): Promise<BannerConfig | null> {
-  const data = await getJson<{ banner: BannerConfig | null }>("/banner");
-  return data?.banner ?? null;
+export const fetchStore = cache(async (): Promise<Store | null> => {
+  await connection();
+  try {
+    const res = await fetch(`${SSR_API_URL}/store`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(STORE_TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { store?: Store | null };
+    return data?.store ?? null;
+  } catch {
+    return null;
+  }
+});
+
+export async function fetchBestSellers(limit: number): Promise<Product[]> {
+  const data = await getJson<{ products?: Product[] }>(
+    `/products/public/best-sellers?limit=${limit}`,
+  );
+  return Array.isArray(data?.products) ? data.products.map(normalizeProduct) : [];
+}
+
+export async function fetchSelection(ids: string[]): Promise<Product[]> {
+  if (ids.length === 0) return [];
+  const data = await getJson<{ products?: Product[] }>(
+    `/products/public/selection?ids=${encodeURIComponent(ids.join(",")).replace(/%2C/g, ",")}`,
+  );
+  return Array.isArray(data?.products) ? data.products.map(normalizeProduct) : [];
+}
+
+export async function loadHomeProducts(store: Store): Promise<Record<string, Product[]>> {
+  const entries = await Promise.all(
+    store.sections
+      .filter((s) => s.type === "products" && !s.hidden)
+      .map(async (s) => {
+        if (s.type !== "products") return [s.id, []] as const;
+        const { mode, count, product_ids } = s.data;
+        const list =
+          mode === "best_sellers"
+            ? await fetchBestSellers(count)
+            : mode === "manual"
+              ? await fetchSelection(product_ids)
+              : await fetchPublicProducts({ limit: count });
+        return [s.id, list] as const;
+      }),
+  );
+  return Object.fromEntries(entries);
 }
 
 export async function fetchPublicCategories(): Promise<Category[]> {
