@@ -11,6 +11,7 @@ import {
   fetchPublicProducts,
   fetchStore,
 } from "@/lib/shop/server";
+import { isStoreOpen } from "@/lib/shop/store-config";
 import { STORE } from "@/lib/shop/store";
 import { productMetaDescription } from "@/lib/shop/product-meta";
 import { formatARS } from "@/lib/utils";
@@ -27,7 +28,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const store = await fetchStore();
-  if (store?.visible === false) return { title: "Cinnamon" };
+  if (!isStoreOpen(store)) return { title: "Cinnamon" };
   const product = await fetchPublicProduct(slug);
   if (!product) return { title: "Producto" };
   const description = productMetaDescription(product.title, product.price, STORE.name);
@@ -58,7 +59,7 @@ async function relatedProducts(product: Product): Promise<Product[]> {
 export default async function ProductPage({ params }: { params: Promise<Params> }) {
   const { slug } = await params;
   const store = await fetchStore();
-  if (store?.visible === false) return <StoreClosed />;
+  if (!isStoreOpen(store)) return <StoreClosed />;
   const product = await fetchPublicProduct(slug);
   if (!product) notFound();
 
@@ -102,7 +103,7 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
               : `Stock disponible: ${stock} ${stock === 1 ? "unidad" : "unidades"}`}
           </div>
           <AddToCart product={product} />
-          <ProductDeliveries options={store?.delivery_options ?? []} />
+          <ProductDeliveries options={store.delivery_options ?? []} />
         </div>
       </div>
       {related.length > 0 && (

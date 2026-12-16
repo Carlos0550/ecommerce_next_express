@@ -123,6 +123,10 @@ export const DEFAULT_STORE: Store = {
   delivery_options: [],
 };
 
+export function isStoreOpen(store: Store | null): store is Store {
+  return store !== null && store.visible !== false;
+}
+
 export function deliveryCost(option: DeliveryOption, subtotal: number): number {
   if (option.pricing !== "fixed") return 0;
   if (option.free_from != null && option.free_from > 0 && subtotal >= option.free_from) return 0;

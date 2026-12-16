@@ -5,6 +5,7 @@ import {
   fetchPublicProductsPage,
   fetchStore,
 } from "@/lib/shop/server";
+import { isStoreOpen } from "@/lib/shop/store-config";
 
 export const metadata = { title: "Catálogo" };
 export const revalidate = 60;
@@ -15,7 +16,7 @@ export default async function CatalogPage({
   searchParams: Promise<{ q?: string }>;
 }) {
   const { q } = await searchParams;
-  if ((await fetchStore())?.visible === false) return <StoreClosed />;
+  if (!isStoreOpen(await fetchStore())) return <StoreClosed />;
   const query = q?.trim() ?? "";
   const [categories, page] = await Promise.all([
     fetchPublicCategories(),

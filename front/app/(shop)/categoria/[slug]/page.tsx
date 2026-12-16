@@ -6,6 +6,7 @@ import {
   fetchPublicProductsPage,
   fetchStore,
 } from "@/lib/shop/server";
+import { isStoreOpen } from "@/lib/shop/store-config";
 
 export const revalidate = 60;
 
@@ -17,7 +18,7 @@ export async function generateMetadata({
   params: Promise<Params>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  if ((await fetchStore())?.visible === false) return { title: "Cinnamon" };
+  if (!isStoreOpen(await fetchStore())) return { title: "Cinnamon" };
   const categories = await fetchPublicCategories();
   const cat = categories.find((c) => (c.slug && c.slug === slug) || String(c.id) === slug);
   return { title: cat?.title ?? "Catálogo" };
@@ -25,7 +26,7 @@ export async function generateMetadata({
 
 export default async function CategoryPage({ params }: { params: Promise<Params> }) {
   const { slug } = await params;
-  if ((await fetchStore())?.visible === false) return <StoreClosed />;
+  if (!isStoreOpen(await fetchStore())) return <StoreClosed />;
   const categories = await fetchPublicCategories();
   const cat = categories.find((c) => (c.slug && c.slug === slug) || String(c.id) === slug);
   const page = await fetchPublicProductsPage({

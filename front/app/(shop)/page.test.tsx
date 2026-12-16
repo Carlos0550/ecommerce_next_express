@@ -35,8 +35,11 @@ beforeEach(() => {
 const pintar = async () => renderConProviders(await ShopHome());
 
 describe("Inicio", () => {
-  it("con la tienda apagada muestra solo el cartel y no pide productos", async () => {
-    server.fetchStore.mockResolvedValue({ ...DEFAULT_STORE, visible: false } as Store);
+  it.each([
+    ["con la tienda apagada", { ...DEFAULT_STORE, visible: false } as Store],
+    ["si no se puede leer la configuración", null],
+  ])("%s muestra solo el cartel y no pide productos", async (_caso, store) => {
+    server.fetchStore.mockResolvedValue(store);
     await pintar();
     expect(screen.getByText("Tienda por el momento no disponible")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ver mis pedidos" })).toHaveAttribute("href", "/orders");
@@ -54,13 +57,6 @@ describe("Inicio", () => {
     } as Store);
     await pintar();
     expect(screen.getByText(/Título de la clienta/)).toBeInTheDocument();
-    expect(screen.queryByText("Tienda por el momento no disponible")).not.toBeInTheDocument();
-  });
-
-  it("si /store falla muestra la tienda por defecto", async () => {
-    server.fetchStore.mockResolvedValue(null);
-    await pintar();
-    expect(screen.getByText(new RegExp(DEFAULT_STORE.banner.title_main.trim()))).toBeInTheDocument();
     expect(screen.queryByText("Tienda por el momento no disponible")).not.toBeInTheDocument();
   });
 });

@@ -73,8 +73,11 @@ describe("Catálogo", () => {
     expect(screen.getByRole("link", { name: "Ver catálogo" })).toHaveAttribute("href", "/categoria");
   });
 
-  it("con la tienda apagada muestra solo el cartel y no pide productos", async () => {
-    server.fetchStore.mockResolvedValue({ ...DEFAULT_STORE, visible: false } as Store);
+  it.each([
+    ["con la tienda apagada", { ...DEFAULT_STORE, visible: false } as Store],
+    ["si no se puede leer la configuración", null],
+  ])("%s muestra solo el cartel y no pide productos", async (_caso, store) => {
+    server.fetchStore.mockResolvedValue(store);
     await catalogo();
     expect(screen.getByText("Tienda por el momento no disponible")).toBeInTheDocument();
     expect(server.fetchPublicProductsPage).not.toHaveBeenCalled();
@@ -130,8 +133,11 @@ describe("Categoría", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Catálogo" })).toBeInTheDocument();
   });
 
-  it("con la tienda apagada muestra solo el cartel", async () => {
-    server.fetchStore.mockResolvedValue({ ...DEFAULT_STORE, visible: false } as Store);
+  it.each([
+    ["con la tienda apagada", { ...DEFAULT_STORE, visible: false } as Store],
+    ["si no se puede leer la configuración", null],
+  ])("%s muestra solo el cartel", async (_caso, store) => {
+    server.fetchStore.mockResolvedValue(store);
     await categoria("labiales");
     expect(screen.getByText("Tienda por el momento no disponible")).toBeInTheDocument();
     expect(server.fetchPublicProductsPage).not.toHaveBeenCalled();
@@ -144,8 +150,11 @@ describe("Categoría", () => {
     expect(await generateMetadata({ params: Promise.resolve({ slug }) })).toEqual({ title: titulo });
   });
 
-  it("con la tienda apagada el título no revela nada", async () => {
-    server.fetchStore.mockResolvedValue({ ...DEFAULT_STORE, visible: false } as Store);
+  it.each([
+    ["con la tienda apagada", { ...DEFAULT_STORE, visible: false } as Store],
+    ["si no se puede leer la configuración", null],
+  ])("%s el título no revela nada", async (_caso, store) => {
+    server.fetchStore.mockResolvedValue(store);
     expect(await generateMetadata({ params: Promise.resolve({ slug: "labiales" }) })).toEqual({ title: "Cinnamon" });
     expect(server.fetchPublicCategories).not.toHaveBeenCalled();
   });

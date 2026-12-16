@@ -64,8 +64,11 @@ const pintar = async (slug = "1") =>
   renderConProviders(await ProductPage({ params: Promise.resolve({ slug }) }));
 
 describe("Ficha de producto", () => {
-  it("con la tienda apagada muestra solo el cartel y no pide el producto", async () => {
-    server.fetchStore.mockResolvedValue({ ...DEFAULT_STORE, visible: false } as Store);
+  it.each([
+    ["con la tienda apagada", { ...DEFAULT_STORE, visible: false } as Store],
+    ["si no se puede leer la configuración", null],
+  ])("%s muestra solo el cartel y no pide el producto", async (_caso, store) => {
+    server.fetchStore.mockResolvedValue(store);
     await pintar();
     expect(screen.getByText("Tienda por el momento no disponible")).toBeInTheDocument();
     expect(server.fetchPublicProduct).not.toHaveBeenCalled();
@@ -163,13 +166,6 @@ describe("Ficha de producto", () => {
     expect(within(screen.getByLabelText("Datos de entrega")).getByText("Entrega a coordinar")).toBeInTheDocument();
   });
 
-  it("si /store falla igual muestra la ficha", async () => {
-    server.fetchStore.mockResolvedValue(null);
-    server.fetchPublicProduct.mockResolvedValue(producto(1, "Labial Rubí"));
-    await pintar();
-    expect(screen.getByRole("heading", { level: 1, name: "Labial Rubí" })).toBeInTheDocument();
-  });
-
   it("producto inexistente va a 404", async () => {
     server.fetchPublicProduct.mockResolvedValue(null);
     await expect(pintar()).rejects.toThrow("NEXT_NOT_FOUND");
@@ -209,8 +205,11 @@ describe("Ficha de producto", () => {
 });
 
 describe("generateMetadata de la ficha", () => {
-  it("con la tienda apagada no expone el producto", async () => {
-    server.fetchStore.mockResolvedValue({ ...DEFAULT_STORE, visible: false } as Store);
+  it.each([
+    ["con la tienda apagada", { ...DEFAULT_STORE, visible: false } as Store],
+    ["si no se puede leer la configuración", null],
+  ])("%s no expone el producto", async (_caso, store) => {
+    server.fetchStore.mockResolvedValue(store);
     expect(await generateMetadata({ params: Promise.resolve({ slug: "1" }) })).toEqual({ title: "Cinnamon" });
     expect(server.fetchPublicProduct).not.toHaveBeenCalled();
   });

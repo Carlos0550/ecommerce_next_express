@@ -26,8 +26,11 @@ describe("Preguntas frecuentes", () => {
     expect(screen.getByText("Todavía no hay preguntas publicadas")).toBeInTheDocument();
   });
 
-  it("con la tienda apagada muestra solo el cartel", async () => {
-    server.fetchStore.mockResolvedValue({ ...DEFAULT_STORE, visible: false } as Store);
+  it.each([
+    ["con la tienda apagada", { ...DEFAULT_STORE, visible: false } as Store],
+    ["si no se puede leer la configuración", null],
+  ])("%s muestra solo el cartel", async (_caso, store) => {
+    server.fetchStore.mockResolvedValue(store);
     render(await FaqPage());
     expect(screen.getByText("Tienda por el momento no disponible")).toBeInTheDocument();
     expect(server.fetchFaqs).not.toHaveBeenCalled();
