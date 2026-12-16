@@ -217,6 +217,7 @@
   .benef-item span { display: block; color: var(--texto-2); font-size: 13.5px; margin-top: 2px; }
 
   .sec { padding: clamp(48px, 7vw, 88px) 0 0; }
+  .sec + .benef { margin-top: clamp(48px, 7vw, 88px); border-top: 1px solid var(--linea-suave); }
   .sec-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; margin-bottom: 30px; border-bottom: 1px solid var(--linea); padding-bottom: 14px; }
   .sec-cab h2 { font-family: var(--font-bodoni), serif; font-weight: 400; font-size: clamp(28px, 3vw, 40px); letter-spacing: -0.01em; line-height: 1.1; overflow-wrap: anywhere; }
   .sec-cab .enlace-ver { padding: 0 0 2px; flex: none; }
