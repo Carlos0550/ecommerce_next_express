@@ -1,8 +1,11 @@
+import { cache } from "react";
+import { connection } from "next/server";
 import type { Category, Product, FAQ } from "@/lib/types";
 import type { Store } from "@/lib/shop/store-config";
 
 const SSR_API_URL =
   process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://backend:3000/api";
+const STORE_TIMEOUT_MS = 5000;
 
 function normalizeProduct<T extends { images?: unknown }>(p: T): T {
   const raw = (p as any)?.images;
@@ -14,10 +17,10 @@ function normalizeProduct<T extends { images?: unknown }>(p: T): T {
   return p;
 }
 
-async function getJson<T>(path: string, opts?: { tags?: string[]; revalidate?: number }): Promise<T | null> {
+async function getJson<T>(path: string): Promise<T | null> {
   try {
     const res = await fetch(`${SSR_API_URL}${path}`, {
-      next: { revalidate: opts?.revalidate ?? 60, tags: opts?.tags },
+      next: { revalidate: 60 },
     });
     if (!res.ok) return null;
     return (await res.json()) as T;
@@ -26,10 +29,20 @@ async function getJson<T>(path: string, opts?: { tags?: string[]; revalidate?: n
   }
 }
 
-export async function fetchStore(): Promise<Store | null> {
-  const data = await getJson<{ store?: Store | null }>("/store", { tags: ["store"], revalidate: 10 });
-  return data?.store ?? null;
-}
+export const fetchStore = cache(async (): Promise<Store | null> => {
+  await connection();
+  try {
+    const res = await fetch(`${SSR_API_URL}/store`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(STORE_TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { store?: Store | null };
+    return data?.store ?? null;
+  } catch {
+    return null;
+  }
+});
 
 export async function fetchBestSellers(limit: number): Promise<Product[]> {
   const data = await getJson<{ products?: Product[] }>(

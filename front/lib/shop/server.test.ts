@@ -12,7 +12,13 @@ import {
   loadHomeProducts,
 } from "@/lib/shop/server";
 
-afterEach(() => vi.unstubAllGlobals());
+const next = vi.hoisted(() => ({ connection: vi.fn(async () => undefined) }));
+vi.mock("next/server", () => next);
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  next.connection.mockClear();
+});
 
 function responder(respuesta: Response | Error) {
   const fetchMock = vi.fn(async () => {
@@ -122,6 +128,16 @@ describe("fetchStore", () => {
     const fetchMock = responder(Response.json({ store }));
     expect(await fetchStore()).toEqual(store);
     expect(urlPedida(fetchMock).pathname).toMatch(/\/store$/);
+  });
+
+  it("se lee en cada visita, sin guardar una copia vieja y con un tope de espera", async () => {
+    const fetchMock = responder(Response.json({ store: DEFAULT_STORE }));
+    await fetchStore();
+    const opciones = (fetchMock.mock.calls as unknown as [string, RequestInit][])[0]![1];
+    expect(opciones).toMatchObject({ cache: "no-store" });
+    expect(opciones).not.toHaveProperty("next");
+    expect(opciones.signal).toBeInstanceOf(AbortSignal);
+    expect(next.connection).toHaveBeenCalled();
   });
 
   it.each([

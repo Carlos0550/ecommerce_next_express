@@ -1,12 +1,13 @@
 import { StoreClosed } from "@/components/shop/store-closed";
 import { fetchFaqs, fetchStore } from "@/lib/shop/server";
+import { isStoreOpen } from "@/lib/shop/store-config";
 import { FaqAccordion } from "@/components/shop/faq-accordion";
 
 export const metadata = { title: "Preguntas frecuentes" };
 export const revalidate = 300;
 
 export default async function FaqPage() {
-  if ((await fetchStore())?.visible === false) return <StoreClosed />;
+  if (!isStoreOpen(await fetchStore())) return <StoreClosed />;
   const faqs = await fetchFaqs();
   return (
     <div className="cont" style={{ maxWidth: 840 }}>

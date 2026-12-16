@@ -44,13 +44,30 @@ describe("Layout de la tienda", () => {
     expect(tienda).toHaveAttribute("data-paleta", "rosa");
   });
 
-  it("si /store falla usa la paleta rosa, visible, con menú", async () => {
-    server.fetchStore.mockResolvedValue(null);
-    const { tienda } = await pintar();
-    expect(tienda).toHaveAttribute("data-paleta", "rosa");
-    expect(screen.getByText("contenido de la página")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Principal" })).toBeInTheDocument();
-  });
+  it.each(["/", "/categoria", "/cart", "/checkout", "/faq", "/producto/1"])(
+    "si no se puede leer la configuración, %s muestra solo el cartel en rosa",
+    async (path) => {
+      ruta.actual = path;
+      server.fetchStore.mockResolvedValue(null);
+      const { tienda } = await pintar();
+      expect(tienda).toHaveAttribute("data-paleta", "rosa");
+      expect(screen.getByText("Tienda por el momento no disponible")).toBeInTheDocument();
+      expect(screen.queryByText("contenido de la página")).not.toBeInTheDocument();
+      expect(screen.queryByRole("navigation", { name: "Principal" })).not.toBeInTheDocument();
+    },
+  );
+
+  it.each(["/account", "/orders"])(
+    "si no se puede leer la configuración, %s sigue funcionando con el encabezado reducido",
+    async (path) => {
+      ruta.actual = path;
+      server.fetchStore.mockResolvedValue(null);
+      await pintar();
+      expect(screen.getByText("contenido de la página")).toBeInTheDocument();
+      expect(screen.getByRole("navigation", { name: "Mi cuenta" })).toBeInTheDocument();
+      expect(screen.queryByRole("navigation", { name: "Navegación móvil" })).not.toBeInTheDocument();
+    },
+  );
 
   it("abierta muestra anuncio, encabezado, pie y barra inferior", async () => {
     server.fetchStore.mockResolvedValue(
